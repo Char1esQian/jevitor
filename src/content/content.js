@@ -97,16 +97,27 @@
 
     // Re-scan on SPA navigation (X rarely does full loads).
     let lastUrl = location.href;
-    setInterval(() => {
-      if (location.href !== lastUrl) {
-        lastUrl = location.href;
-        for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
-          if (!a.dataset.jevitorState) {
-            const input = adapter.extractContent(a);
-            if (input.text || input.hasMedia) onItem({ key: input.id, el: a, input });
-          }
+    const syncNavigation = () => {
+      if (location.href === lastUrl) return;
+      lastUrl = location.href;
+      C.badge.closePanel();
+      // Reconcile existing DOM nodes too: X can reuse a feed article inside
+      // a conversation, or retain it when the user navigates back home.
+      for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
+        if (!adapter.shouldFilter(a)) {
+          exemptForContext(a);
+          continue;
         }
+        const input = adapter.extractContent(a);
+        if (input.text || input.hasMedia) onItem({ key: input.id, el: a, input });
       }
+    };
+    // Navigation API catches X's pushState transitions without waiting for
+    // the repair sweep. popstate and polling cover older browser behavior.
+    window.navigation?.addEventListener('navigatesuccess', syncNavigation);
+    window.addEventListener('popstate', syncNavigation);
+    setInterval(() => {
+      syncNavigation();
       // Badge sweep: articles often land in the DOM before their inner rows
       // (caret/action bar) render, so the first mount attempt finds no anchor.
       // Retry unbadged articles here; anchored ones get flagged and skipped.
@@ -121,11 +132,23 @@
   /** @param {{ key: string, el: Element, input: import('../core/types.js').ContentInput }} item */
   function onItem(item) {
     if (!C) return;
+    if (!C.adapter.shouldFilter(item.el)) {
+      exemptForContext(item.el);
+      return;
+    }
     // X can mount the same status twice (timeline + detail modal, or after
     // virtualization). The first copy owns classification; every later copy
     // must show the same verdict instead of staying uncovered.
     if (items.has(item.key)) {
       attachEl(item.key, item.el);
+      // Work skipped while this post was a reply in a conversation must be
+      // queued again when its feed copy becomes eligible.
+      const it = items.get(item.key);
+      if (!results.has(item.key) && it.state !== C.types.ItemState.CLASSIFYING
+        && !busyClassify.has(item.key) && !pendingKeys.includes(item.key)) {
+        pendingKeys.push(item.key);
+        scheduleFlush();
+      }
       return;
     }
     item.el.dataset.jevitorState = C.types.ItemState.QUEUED;
@@ -147,6 +170,10 @@
       itemEls.set(key, set);
     }
     set.add(el);
+    if (!C.adapter.shouldFilter(el)) {
+      exemptForContext(el);
+      return;
+    }
     const it = items.get(key);
     const rec = results.get(key);
     // A second copy can appear while the first is still waiting for its media
@@ -171,7 +198,7 @@
   async function hydrateMedia(it) {
     if (!C) return false;
     // Prefer a live copy: the first observed node may belong to a closed modal.
-    const el = elsFor(it).find((e) => e.isConnected) || it.el;
+    const el = elsFor(it).find((e) => e.isConnected && C.adapter.shouldFilter(e));
     if (!el?.isConnected) return false;
     if (!C.media.needsMediaWait(it.input)) {
       el.classList.remove('jevitor-media-pending');
@@ -208,6 +235,7 @@
   }
 
   function mountBadgeFor(key, el) {
+    if (!C.adapter.shouldFilter(el)) return;
     try {
       const btn = C.badge.mountBadge(el, badgeCtx(key));
       if (btn) {
@@ -246,6 +274,10 @@
     for (const a of document.querySelectorAll('article[data-testid="tweet"]:not([data-jevitor-badge])')) {
       if (scanned > 40) break;
       try {
+        if (!C.adapter.shouldFilter(a)) {
+          exemptForContext(a);
+          continue;
+        }
         const input = C.adapter.extractContent(a);
         if (!input.text && !input.hasMedia) {
           // X also inserts empty ad shells before filling them. Age one out only
@@ -285,6 +317,10 @@
       const it = items.get(key);
       if (!it) continue;
       for (const el of elsFor(it)) {
+        if (!C.adapter.shouldFilter(el)) {
+          exemptForContext(el);
+          continue;
+        }
         if (!el.isConnected || el.classList.contains('jevitor-revealed')) continue;
         const overlay = el.querySelector(':scope > .jevitor-overlay');
         if (overlay && el.classList.contains('jevitor-filtered')) continue;
@@ -344,12 +380,15 @@
         scheduleFlush();
         return;
       }
-      const batch = pendingKeys.splice(0, BATCH_MAX).map((k) => items.get(k)).filter(Boolean);
+      const batch = pendingKeys.splice(0, BATCH_MAX).map((k) => items.get(k))
+        .filter((it) => it && hasFilterableCopy(it));
+      if (batch.length === 0) return;
       // X often inserts the article before the photo URL. Resolve all of them
       // in parallel, so the batch waits once, not once per post.
       await Promise.all(batch.map((it) => hydrateMedia(it)));
       await C.manager.ensureText();
       for (const it of batch) {
+        if (!hasFilterableCopy(it)) continue;
         it.state = C.types.ItemState.CLASSIFYING;
         it.el.dataset.jevitorState = C.types.ItemState.CLASSIFYING;
         try {
@@ -368,6 +407,10 @@
 
   async function decideOne(it) {
     const { settings, cache, engine, adapter, ui, types } = C;
+    if (!hasFilterableCopy(it)) {
+      it.state = types.ItemState.QUEUED;
+      return;
+    }
     if (!C.settingsMod.isBackendActive(settings)) {
       allowItem(it);
       return;
@@ -512,6 +555,7 @@
     if (existing && existing.result) return existing;
     const it = items.get(key);
     if (!it || !C || busyClassify.has(key)) return existing || null;
+    if (!hasFilterableCopy(it)) return existing || null;
     if (!C.settingsMod.isBackendActive(C.settings)) return existing || null;
     const qi = pendingKeys.indexOf(key);
     if (qi >= 0) pendingKeys.splice(qi, 1);
@@ -551,6 +595,18 @@
     } catch { /* overlay is best-effort */ }
   }
 
+  /** Context exemptions affect this DOM copy, never the post's saved verdict. */
+  function exemptForContext(el) {
+    markAllowed(el);
+    el._jevitorBadge?.remove();
+    delete el._jevitorBadge;
+    delete el.dataset.jevitorBadge;
+  }
+
+  function hasFilterableCopy(it) {
+    return elsFor(it).some((el) => el.isConnected && C.adapter.shouldFilter(el));
+  }
+
   function overlayHooks(it) {
     return {
       onBypass: () => {
@@ -564,6 +620,10 @@
 
   /** Cover one DOM copy. Idempotent: mountOverlay replaces its own overlay. */
   function renderFilteredOn(it, el, result, verdict) {
+    if (!C.adapter.shouldFilter(el)) {
+      exemptForContext(el);
+      return;
+    }
     C.adapter.applyFilter(el, result, verdict);
     C.ui.mountOverlay(el, C.settings.friction, overlayHooks(it), {
       result,

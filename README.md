@@ -84,6 +84,12 @@ GEMINI_API_KEY=… npm run test:google
 `scripts/env.mjs` loads `.env` and `env.local` for tests; real environment
 variables always win.
 
+## Replies in opened posts
+
+Replies below an opened post are left unfiltered. The opened post itself is
+still evaluated. Posts and replies shown on the For You or Following timeline
+are evaluated normally, including when you return from a conversation.
+
 ## Turning filtering off
 
 The popup header has one switch. Off means every post is let through

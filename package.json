@@ -11,6 +11,7 @@
     "test:embedding": "node scripts/test-embedding.mjs",
     "test:panel": "node scripts/test-scores-panel.mjs",
     "test:xfb": "node scripts/test-x-feedback.mjs",
+    "test:context": "node scripts/test-feed-context.mjs",
     "test:adversarial": "node scripts/test-adversarial.mjs",
     "test:adversarial-zh": "node scripts/test-adversarial-zh.mjs",
     "test:smoke": "node scripts/smoke.mjs"

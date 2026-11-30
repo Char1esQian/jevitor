@@ -16,6 +16,14 @@ const NON_POST_MEDIA_RE = /^\/(?:profile_images|profile_banners|emoji|hashflags)
 // Matching is limited to the media wrapper, never the caption.
 const SENSITIVE_GATE_RE = /sensitive content|content warning|potentially sensitive|敏感内容|敏感媒體|敏感媒体/i;
 
+/** Replies are unfiltered in a conversation, but remain eligible in feeds. */
+export function shouldFilterXPost(pathname, postUrl) {
+  const openedId = String(pathname || '').match(/\/status\/(\d+)(?:\/|$)/)?.[1];
+  if (!openedId) return true;
+  const postId = String(postUrl || '').match(/\/status\/(\d+)(?:[/?#]|$)/)?.[1];
+  return postId === openedId;
+}
+
 /**
  * Normalise a URL taken from src / srcset / CSS.
  * - decodes the HTML entities X writes into style attributes;
@@ -120,6 +128,13 @@ export class XAdapter {
     return /(^|\.)(x|twitter)\.com$/.test(location.hostname) && !!document.querySelector(TWEET_SELECTOR);
   }
 
+  shouldFilter(article, pathname = location.pathname) {
+    // Prefer the post's timestamp permalink over links to a quoted status.
+    const link = article.querySelector('time')?.closest('a[href*="/status/"]')
+      || article.querySelector('a[href*="/status/"]');
+    return shouldFilterXPost(pathname, link?.getAttribute('href'));
+  }
+
   /**
    * Observe timeline containers; invoke cb once per new tweet article.
    * Only scans addedNodes (never whole-DOM traversals on scroll).
@@ -133,7 +148,7 @@ export class XAdapter {
       if (this._seen.has(article)) return;
       this._seen.add(article);
       article.dataset.jevitorState = ItemState.UNSEEN;
-      article.classList.add('jevitor-pending');
+      if (this.shouldFilter(article)) article.classList.add('jevitor-pending');
       const input = this.extractContent(article);
       if (!input.text && !input.hasMedia) {
         article.classList.remove('jevitor-pending');
