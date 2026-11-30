@@ -112,6 +112,18 @@
   </section>
 
   <section>
+    <h2>Always-allowed authors</h2>
+    <p class="muted">Posts from these X handles bypass filtering. Saved only in this browser.
+      You can also choose “Always allow this author” on a blocked post.</p>
+    <ul id="authorList"></ul>
+    <form id="authorForm">
+      <label>X handle <input id="authorHandle" type="text" maxlength="16" placeholder="@example" autocomplete="off" required /></label>
+      <button type="submit">Always allow author</button>
+    </form>
+    <p id="authorStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section>
     <h2>Categories</h2>
     <p class="muted">Block categories hide posts at/above their threshold. Preserve categories veto blocks —
       useful technical content survives even if it trips a block rule.</p>

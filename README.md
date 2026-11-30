@@ -11,7 +11,7 @@ fully local tiers — embeddings, Ollama, keyword heuristic — one switch away.
 This is **not** centralized moderation or moral filtering. Categories, descriptions,
 and thresholds belong to the user.
 
-## MVP status (v0.4)
+## MVP status (v0.5)
 
 - [x] X/Twitter feed support, text + attached media
 - [x] User-defined natural-language categories + per-category thresholds
@@ -23,6 +23,8 @@ and thresholds belong to the user.
 - [x] Pluggable `DecisionBackend` interface (swap in embedding / VLM / Jev-style models later)
 - [x] Blur/replace filtered posts with reason + score
 - [x] Compact blocked-post strips that return to full size when revealed
+- [x] “Hide again” control and keyboard hold-to-reveal with Space or Enter
+- [x] Always-allowed author list with per-post action and Options management
 - [x] Configurable reveal friction (hold-to-reveal, delay, double-confirm, timed reveal)
 - [x] Automatic X "Not interested" for posts ≥90% on a block category (rate-limited, off switch)
 - [x] Holds posts whose media X hid behind a sensitive-content warning, and posts with more images than the model read
@@ -102,6 +104,36 @@ the model after its keep-alive (5 min by default), and the embedding model is
 released when the tab goes idle.
 
 No build step. No bundler. Plain ES modules so contributors can read everything.
+
+## Reveal and author controls
+
+Reveal a blocked post using the configured friction mode. For hold or timed
+reveal, focus the reveal button and hold **Space** or **Enter**, or hold the
+mouse button. Releasing early or moving keyboard focus cancels the hold.
+Revealed posts keep their natural size and show a small **Hide again** button.
+Timed reveals also hide themselves when the configured time expires.
+
+Choose **Always allow this author** on a blocked post to allow that author's
+existing and future posts without classification. Handles are matched without
+regard to case, stored locally, and can be added or removed in Options →
+**Always-allowed authors**. Removing an author resumes normal filtering.
+
+## Development checks and secret protection
+
+Run `npm install` to install development tools and enable the repository's
+pre-push secret scan. For an existing installation, run `npm run setup:hooks`.
+The hook scans committed history and the index for common credential formats
+and matches against keys in local environment files. It blocks detected keys
+without printing their values. `.env` and `.env.*` are ignored, except the
+empty `.env.example` and `.env.sample` templates. Run `npm run scan:secrets`
+to audit manually. Existing custom hook configurations are preserved.
+
+Offline checks: `npm run test:smoke`, `npm run test:context`,
+`npm run test:media`, `npm run test:media-policy`, `npm run test:panel`,
+`npm run test:xfb`, and `npm run test:secrets`.
+`npm run test:ui` runs browser checks using an installed Google Chrome.
+Browser fixtures reproduce hover rerenders that replace X's article classes,
+verify that blocked content remains hidden, and exercise reveal and author controls.
 
 > Icons in `assets/icons/` are generated placeholders. Replace with real art anytime.
 

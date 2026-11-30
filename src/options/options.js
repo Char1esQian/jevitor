@@ -1,5 +1,7 @@
 import {
   loadSettings, saveSettings, applyPreset, addCategory, defaultCategories, PRESETS,
+  addAllowedAuthor, removeAllowedAuthor,
+  STORAGE_KEY,
 } from '../storage/settings.js';
 
 let settings = await loadSettings();
@@ -47,6 +49,7 @@ function render() {
 
   $('xfbAuto').checked = settings.xFeedback?.auto !== false;
   $('xfbMin').value = Number(settings.xFeedback?.minScore ?? 0.9).toFixed(2);
+  renderAuthors();
 
   const ul = $('catList');
   ul.innerHTML = '';
@@ -104,6 +107,49 @@ function render() {
     `bypassed ${st.bypasses || 0} · “not interested” sent ${st.notInterested || 0} · ` +
     `chars hidden ${st.charsHidden || 0}`;
 }
+
+function renderAuthors() {
+  const list = $('authorList');
+  list.replaceChildren();
+  for (const author of settings.allowedAuthors || []) {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = author;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${author} from always-allowed authors`);
+    remove.addEventListener('click', async () => {
+      settings = removeAllowedAuthor(await loadSettings(), author);
+      await persist();
+      renderAuthors();
+    });
+    row.append(label, remove);
+    list.appendChild(row);
+  }
+  if (!list.children.length) list.textContent = 'No authors added yet.';
+}
+
+$('authorForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    settings = addAllowedAuthor(await loadSettings(), $('authorHandle').value);
+    await persist();
+    $('authorHandle').value = '';
+    $('authorStatus').textContent = 'Author added. Their posts are now allowed.';
+    renderAuthors();
+  } catch (error) { $('authorStatus').textContent = error.message; }
+});
+
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const latest = changes[STORAGE_KEY]?.newValue;
+    if (area === 'local' && latest && JSON.stringify(settings.allowedAuthors) !== JSON.stringify(latest.allowedAuthors)) {
+      settings.allowedAuthors = latest.allowedAuthors || [];
+      renderAuthors();
+    }
+  });
+} catch { /* standalone preview */ }
 
 $('enabled').addEventListener('change', async (e) => {
   settings.enabled = e.target.checked;

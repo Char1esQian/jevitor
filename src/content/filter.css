@@ -32,13 +32,9 @@ article.jevitor-media-pending [data-testid="tweetPhoto"] a {
   pointer-events: none;
 }
 
-/* Filtered posts: blur the original content underneath the overlay. */
-article.jevitor-filtered > div:not(.jevitor-overlay) {
-  filter: blur(14px) saturate(0.6);
-  pointer-events: none;
-  user-select: none;
-}
-article.jevitor-filtered {
+/* X owns className. Our data marker and the surviving injected card both
+   enforce visibility, even during the gap before the repair sweep runs. */
+article:is([data-jevitor-cover], :has(> .jevitor-overlay)) {
   position: relative;
   /* Keep our high overlay z-index inside this article, so it covers X's
      sensitive-media gate but never escapes above the page chrome. */
@@ -48,16 +44,17 @@ article.jevitor-filtered {
    lay out blocked content. Positioning/blur alone can be overridden by X's
    inline styles and expose content beside the card when hovering. Revealing
    removes this rule and restores the post's own display and natural size. */
-article.jevitor-filtered:not(.jevitor-revealed) {
-  min-height: 0;
+article:is([data-jevitor-cover="blocked"], :has(> .jevitor-overlay[data-jevitor-cover="blocked"])) {
+  min-height: 0 !important;
+  height: auto !important;
 }
-article.jevitor-filtered:not(.jevitor-revealed) > :not(.jevitor-overlay) {
+article:is([data-jevitor-cover="blocked"], :has(> .jevitor-overlay[data-jevitor-cover="blocked"])) > :not(.jevitor-overlay) {
   /* X sets display inline; our blocked state must win until revealed. */
   display: none !important;
 }
 /* CSS-only backstop: even if X removes the overlay node, the post never
    appears as a clean image while the repair loop restores the card. */
-article.jevitor-filtered::before {
+article:is([data-jevitor-cover="blocked"], :has(> .jevitor-overlay[data-jevitor-cover="blocked"]))::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -68,19 +65,12 @@ article.jevitor-filtered::before {
     repeating-conic-gradient(rgba(20, 24, 28, 0.72) 0% 25%, rgba(34, 40, 46, 0.72) 0% 50%) 0 0 / 22px 22px,
     rgba(15, 18, 22, 0.82);
 }
-article.jevitor-revealed > div:not(.jevitor-overlay) {
-  filter: none;
-  pointer-events: auto;
-  user-select: auto;
-}
-article.jevitor-revealed::before {
-  display: none;
-}
-
 .jevitor-overlay {
   position: relative;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  flex: 1 1 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,13 +81,32 @@ article.jevitor-revealed::before {
   z-index: 9999;
   border-radius: 12px;
 }
-.jevitor-overlay.jevitor-revealed {
-  display: none;
+.jevitor-overlay[data-jevitor-cover="revealed"] {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: auto;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
 }
+.jevitor-overlay[data-jevitor-cover="revealed"] .jevitor-card { display: none; }
+.jevitor-rehide {
+  pointer-events: auto;
+  color: #e7e9ea;
+  background: #16191d;
+  border: 1px solid #71767b;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: 12px -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.jevitor-rehide[hidden] { display: none; }
+.jevitor-overlay button:focus-visible { outline: 2px solid #e7e9ea; outline-offset: 3px; }
 
 .jevitor-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
   gap: 4px 12px;
   width: 100%;
   color: #e7e9ea;
@@ -123,6 +132,8 @@ article.jevitor-revealed::before {
   grid-row: 1 / 3;
   align-self: center;
   max-width: 180px;
+  width: 100%;
+  justify-self: end;
   padding: 6px 10px;
   font-size: 12px;
   border-radius: 999px;

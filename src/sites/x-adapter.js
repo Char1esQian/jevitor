@@ -192,7 +192,8 @@ export class XAdapter {
   extractContent(article) {
     const textEl = article.querySelector(TEXT_SELECTOR);
     const text = textEl ? textEl.innerText.trim() : '';
-    const statusLink = article.querySelector('a[href*="/status/"]');
+    const statusLink = article.querySelector('time')?.closest('a[href*="/status/"]')
+      || article.querySelector('a[href*="/status/"]');
     const href = statusLink ? statusLink.getAttribute('href') : '';
     const m = href ? href.match(HANDLE_RE) : null;
     const url = href ? new URL(href, location.origin).href : undefined;
@@ -323,6 +324,8 @@ export class XAdapter {
     article.dataset.jevitorState = ItemState.FILTERED;
     article.classList.remove('jevitor-pending', 'jevitor-media-pending');
     article.classList.add('jevitor-filtered');
+    article.dataset.jevitorCover = article.querySelector(':scope > .jevitor-overlay')?.dataset?.jevitorCover
+      || article.dataset.jevitorCover || 'blocked';
     const top = verdict.triggered[0] || verdict.top;
     const pct = top ? Math.round(top.probability * 100) : 0;
     const reason = top ? `${titleCase(top.name)} · ${pct}%` : 'Filtered';
@@ -335,6 +338,7 @@ export class XAdapter {
   clearFilter(article) {
     delete article.dataset.jevitorState;
     delete article.dataset.jevitorReason;
+    delete article.dataset.jevitorCover;
     article.classList.remove('jevitor-pending', 'jevitor-media-pending', 'jevitor-filtered');
   }
 

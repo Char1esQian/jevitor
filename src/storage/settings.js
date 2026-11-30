@@ -107,6 +107,7 @@ export function defaultSettings() {
     stats: { postsSeen: 0, postsFiltered: 0, bypasses: 0, charsHidden: 0, notInterested: 0, byCategory: {} },
     // Local-only feedback: textHash -> { action: 'block'|'allow', at }
     exceptions: {},
+    allowedAuthors: [],
   };
 }
 
@@ -176,6 +177,8 @@ export function migrate(s) {
   out.ollama = { ...d.ollama, ...(s.ollama || {}) };
   out.google = { ...d.google, ...(s.google || {}) };
   out.xFeedback = { ...d.xFeedback, ...(s.xFeedback || {}) };
+  out.allowedAuthors = [...new Set((Array.isArray(s.allowedAuthors) ? s.allowedAuthors : [])
+    .map(normalizeAuthor).filter(Boolean))];
   const xfbMin = Number(out.xFeedback.minScore);
   out.xFeedback.minScore = Number.isFinite(xfbMin)
     ? Math.min(1, Math.max(0, xfbMin))
@@ -216,6 +219,28 @@ export function migrate(s) {
 /** True when classification should run at all (the single master switch). */
 export function isBackendActive(settings) {
   return !!settings.enabled;
+}
+
+/** Canonical X handle; never treat an unknown author as an allowlist entry. */
+export function normalizeAuthor(author) {
+  const handle = String(author || '').trim().replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9_]{1,15}$/.test(handle) && handle !== 'unknown' ? `@${handle}` : '';
+}
+
+export function isAuthorAllowed(settings, author) {
+  const handle = normalizeAuthor(author);
+  return Boolean(handle && (settings.allowedAuthors || []).some(value => normalizeAuthor(value) === handle));
+}
+
+export function addAllowedAuthor(settings, author) {
+  const handle = normalizeAuthor(author);
+  if (!handle) throw new Error('Enter a valid X handle, such as @example.');
+  return { ...settings, allowedAuthors: [...new Set([...(settings.allowedAuthors || []).map(normalizeAuthor).filter(Boolean), handle])] };
+}
+
+export function removeAllowedAuthor(settings, author) {
+  const handle = normalizeAuthor(author);
+  return { ...settings, allowedAuthors: (settings.allowedAuthors || []).filter(value => normalizeAuthor(value) !== handle) };
 }
 
 /** Apply a named preset by shifting each category around its base threshold. */

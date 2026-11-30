@@ -1,6 +1,6 @@
 {
   "name": "jevitor",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "type": "module",
   "description": "Jevitor — the janitor for your feed (browser extension, no bundler)",
   "scripts": {
@@ -12,8 +12,16 @@
     "test:panel": "node scripts/test-scores-panel.mjs",
     "test:xfb": "node scripts/test-x-feedback.mjs",
     "test:context": "node scripts/test-feed-context.mjs",
+    "test:ui": "playwright test",
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "test:secrets": "node scripts/test-secret-scan.mjs",
+    "setup:hooks": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs",
     "test:adversarial": "node scripts/test-adversarial.mjs",
     "test:adversarial-zh": "node scripts/test-adversarial-zh.mjs",
     "test:smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

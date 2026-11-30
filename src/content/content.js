@@ -83,9 +83,11 @@
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area === 'local' && changes[settingsMod.STORAGE_KEY]) {
           const wasActive = C.settingsMod.isBackendActive(C.settings);
+          const previous = C.settings;
           C.settings = changes[settingsMod.STORAGE_KEY].newValue;
           const isActive = C.settingsMod.isBackendActive(C.settings);
           if (wasActive && !isActive) void enterPausedMode();
+          syncAllowedAuthors(previous);
         }
       });
     } catch { /* ignore */ }
@@ -136,6 +138,12 @@
       exemptForContext(item.el);
       return;
     }
+    if (C.settingsMod.isAuthorAllowed(C.settings, item.input.author)) {
+      if (!items.has(item.key)) items.set(item.key, { ...item, state: C.types.ItemState.ALLOWED });
+      attachEl(item.key, item.el);
+      allowAuthorItem(items.get(item.key));
+      return;
+    }
     // X can mount the same status twice (timeline + detail modal, or after
     // virtualization). The first copy owns classification; every later copy
     // must show the same verdict instead of staying uncovered.
@@ -176,6 +184,11 @@
     }
     const it = items.get(key);
     const rec = results.get(key);
+    if (!C.settingsMod.isBackendActive(C.settings) || C.settingsMod.isAuthorAllowed(C.settings, it?.input.author)) {
+      markAllowed(el);
+      mountBadgeFor(key, el);
+      return;
+    }
     // A second copy can appear while the first is still waiting for its media
     // URL. Blur it too, or the duplicate shows the unread photo in the clear.
     if (it && !rec && C.media.needsMediaWait(it.input)) {
@@ -311,17 +324,23 @@
    */
   function repairFiltered() {
     if (!C) return;
+    if (!C.settingsMod.isBackendActive(C.settings)) return;
     let repaired = 0;
     for (const [key, rec] of results) {
       if (!rec?.verdict?.filtered) continue;
       const it = items.get(key);
       if (!it) continue;
+      if (C.settingsMod.isAuthorAllowed(C.settings, it.input.author)) {
+        allowAuthorItem(it);
+        continue;
+      }
       for (const el of elsFor(it)) {
         if (!C.adapter.shouldFilter(el)) {
           exemptForContext(el);
           continue;
         }
-        if (!el.isConnected || el.classList.contains('jevitor-revealed')) continue;
+        if (!el.isConnected || el.dataset.jevitorCover === 'revealed'
+          || el.querySelector(':scope > .jevitor-overlay')?.dataset?.jevitorCover === 'revealed') continue;
         const overlay = el.querySelector(':scope > .jevitor-overlay');
         if (overlay && el.classList.contains('jevitor-filtered')) continue;
         try {
@@ -413,6 +432,10 @@
     }
     if (!C.settingsMod.isBackendActive(settings)) {
       allowItem(it);
+      return;
+    }
+    if (C.settingsMod.isAuthorAllowed(settings, it.input.author)) {
+      allowAuthorItem(it);
       return;
     }
     const norm = types.normalizeText(it.input.text);
@@ -615,6 +638,9 @@
       onFeedback: (article, kind) => {
         void handleFeedback(it, kind).catch((e) => console.warn('[jevitor] feedback failed:', e));
       },
+      onAllowAuthor: (_article, author) => {
+        void allowAuthor(author).catch((e) => console.warn('[jevitor] author allow failed:', e));
+      },
     };
   }
 
@@ -640,6 +666,12 @@
   }
 
   function filterItem(it, result, verdict) {
+    // A decision may finish after the author was allowed in another tab.
+    if (C.settingsMod.isAuthorAllowed(C.settings, it.input.author)) {
+      allowAuthorItem(it);
+      return;
+    }
+    if (!C.settingsMod.isBackendActive(C.settings)) { allowItem(it); return; }
     it.state = C.types.ItemState.FILTERED;
     // X can show the same status in a timeline copy and a modal copy. Cover
     // every live copy, not just the one that happened to be observed first.
@@ -741,7 +773,9 @@
   function pickFeedbackEl(it) {
     if (!it) return null;
     const els = elsFor(it);
-    if (els.some((el) => el.classList.contains('jevitor-revealed'))) return null;
+    if (C.settingsMod.isAuthorAllowed(C.settings, it.input.author)) return null;
+    if (els.some((el) => el.dataset.jevitorCover === 'revealed'
+      || el.querySelector(':scope > .jevitor-overlay')?.dataset?.jevitorCover === 'revealed')) return null;
     return els.find((el) => el.classList.contains('jevitor-filtered') && isOnScreen(el)) || null;
   }
 
@@ -793,6 +827,37 @@
     }
     await C.settingsMod.saveSettings(settings);
     C.settings = settings;
+  }
+
+  function allowAuthorItem(it) {
+    allowItem(it, { scores: [], backend: 'author-allow', latencyMs: 0 });
+  }
+
+  async function allowAuthor(author) {
+    const current = await C.settingsMod.loadSettings();
+    const next = C.settingsMod.addAllowedAuthor(current, author);
+    const previous = C.settings;
+    C.settings = next;
+    syncAllowedAuthors(previous);
+    await C.settingsMod.saveSettings(next);
+  }
+
+  function syncAllowedAuthors(previous) {
+    const before = JSON.stringify(previous.allowedAuthors || []);
+    if (before === JSON.stringify(C.settings.allowedAuthors || [])) return;
+    C.badge.closePanel();
+    for (const it of items.values()) {
+      if (C.settingsMod.isAuthorAllowed(C.settings, it.input.author)) {
+        allowAuthorItem(it);
+      } else if (results.get(it.key)?.result?.backend === 'author-allow') {
+        results.delete(it.key);
+        it.state = C.types.ItemState.QUEUED;
+        if (C.settingsMod.isBackendActive(C.settings) && hasFilterableCopy(it) && !pendingKeys.includes(it.key)) {
+          pendingKeys.push(it.key);
+          scheduleFlush();
+        }
+      }
+    }
   }
 
   async function topCategoryFor(it) {

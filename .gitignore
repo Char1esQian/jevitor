@@ -1,5 +1,8 @@
 # Local secrets — never commit.
 .env
+.env.*
+!.env.example
+!.env.sample
 env.local
 jevitor.env
 .env.local
@@ -7,6 +10,8 @@ jevitor.env
 
 # Node
 node_modules/
+test-results/
+playwright-report/
 
 # OS noise
 Thumbs.db

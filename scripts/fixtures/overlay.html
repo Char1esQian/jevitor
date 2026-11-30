@@ -33,6 +33,13 @@
       article.style.flexDirection = 'row';
       article.querySelector('.post').style.cssText = 'position: relative; display: flex; flex-direction: column; min-width: 0; filter: none';
     }
+    // X owns the article className and may replace it during hover rerenders.
+    // Our injected overlay survives; the original post must stay hidden.
+    if (params.has('rerender')) {
+      article.addEventListener('pointerenter', () => {
+        article.classList.remove('jevitor-filtered', 'jevitor-revealed');
+      });
+    }
     if (params.has('width')) article.style.width = `${Number(params.get('width')) || 420}px`;
     const originalHeight = article.getBoundingClientRect().height;
     const category = { id: 'thirst', name: 'thirst trap', threshold: 0.72, mode: 'block', enabled: true };
@@ -41,15 +48,32 @@
       result: { backend: 'local-heuristic', scores: [score] },
       verdict: { filtered: true, triggered: [score] },
       categories: [category],
+      input: { author: '@DailyDoseSero' },
     };
     article.classList.add('jevitor-filtered');
     article.dataset.jevitorReason = 'Thirst Trap · 97%';
-    mountOverlay(article, {
+    const friction = {
       mode: params.get('mode') || 'hold', holdSeconds: 2, delaySeconds: 1, revealSeconds: 3,
-    }, { onFeedback: () => {
+    };
+    const hooks = { onFeedback: () => {
       unmountOverlay(article);
       article.classList.remove('jevitor-filtered');
-    } }, params.has('details') ? details : null);
+    }, onAllowAuthor: (_article, author) => {
+      unmountOverlay(article);
+      article.classList.remove('jevitor-filtered');
+      article.dataset.allowedAuthor = author;
+    } };
+    const mount = () => mountOverlay(article, friction, hooks, params.has('details') ? details : null);
+    mount();
+    // Lifecycle controls exercise timer cleanup and reinjection after a rerender.
+    const remount = document.createElement('button');
+    remount.textContent = 'Remount overlay';
+    remount.addEventListener('click', mount);
+    document.body.appendChild(remount);
+    const unmount = document.createElement('button');
+    unmount.textContent = 'Unmount overlay';
+    unmount.addEventListener('click', () => unmountOverlay(article));
+    document.body.appendChild(unmount);
     article.dataset.originalHeight = originalHeight;
     window.__mounted = true;
   </script>

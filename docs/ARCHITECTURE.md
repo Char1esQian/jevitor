@@ -78,8 +78,11 @@ unseen → queued → classifying → allowed | filtered
    `article` (timeline + detail modal, virtualization). The verdict is applied
    to every live copy, not just the first one observed. A 2-second repair sweep
    re-adds a missing overlay if React re-renders the article, and a CSS
-   `::before` mosaic backstop covers the post in the gap. A copy the user
-   deliberately revealed is never re-covered.
+   `::before` mosaic backstop covers the post in the gap. The cover uses a
+   `data-jevitor-cover` marker and CSS `:has()` on the surviving card, so X
+   resetting the article's classes cannot expose or lay out the original
+   content. A deliberate reveal persists through class resets; timed reveals
+   and the user's “Hide again” action return to the compact covered state.
 
 ## Automatic negative feedback (`content/x-feedback.js`)
 
@@ -359,6 +362,13 @@ Implemented with `visibilitychange` + `chrome.alarms` heartbeat in SW.
   `delay` (one click → 5 s countdown), `confirm` (two deliberate clicks),
   `timed` (reveal 30 s then re-cover).
 - No one-click instant show. Every bypass logs an aggregate counter only.
+- Hold and timed modes accept mouse, Space, and Enter. Early release, focus
+  loss, or backgrounding cancels a hold; key repeats cannot restart it.
+- A floating “Hide again” button preserves the revealed post's natural size.
+  Unmounting an overlay disposes its timers, animation frames, and listeners.
+- “Always allow this author” stores a normalized X handle in local settings.
+  Existing and future posts bypass classification, including late in-flight
+  decisions. Options can add/remove handles; removal resumes normal filtering.
 - Feedback links ("shouldn't block / should block") adjust local thresholds
   ±0.02 and store a text-hash exception — no network, no central training.
 

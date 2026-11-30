@@ -7,6 +7,7 @@ import * as cache from '../src/core/cache.js';
 import * as engine from '../src/core/decision-engine.js';
 import * as media from '../src/core/media-policy.js';
 import * as feedback from '../src/content/x-feedback.js';
+import * as settingsMod from '../src/storage/settings.js';
 import { XAdapter, shouldFilterXPost } from '../src/sites/x-adapter.js';
 
 let passed = 0;
@@ -67,11 +68,12 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
   let releaseDecision;
   const decisionGate = delayed ? new Promise(resolve => { releaseDecision = resolve; }) : Promise.resolve();
   const location = { href: `https://x.com${pathname}`, pathname };
-  const settings = {
+  let settings = {
     enabled: true, backend: 'local-heuristic', xFeedback: { auto: false },
     categories: [{ id: 'bait', name: 'bait', threshold: 0.5, enabled: true }],
     friction: { mode: 'confirm' },
   };
+  let storageListener;
   class Adapter extends XAdapter {
     shouldFilter(el) { return shouldFilterXPost(location.pathname, el.input.url); }
     extractContent(el) { return el.input; }
@@ -87,8 +89,8 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     }
   }
   const ui = {
-    mountOverlay(el) { el.overlay = {}; },
-    unmountOverlay(el) { el.overlay = null; el.classList.remove('jevitor-revealed'); },
+    mountOverlay(el, _friction, hooks) { el.overlay = { hooks, dataset: { jevitorCover: 'blocked' } }; },
+    unmountOverlay(el) { el.overlay = null; delete el.dataset.jevitorCover; el.classList.remove('jevitor-revealed'); },
   };
   const modules = {
     'src/core/types.js': types,
@@ -97,7 +99,8 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     'src/core/backends/local-backend.js': { LocalHeuristicBackend: Backend },
     'src/sites/x-adapter.js': { XAdapter: Adapter },
     'src/content/filter-ui.js': ui,
-    'src/storage/settings.js': { loadSettings: async () => settings, isBackendActive: s => s.enabled },
+    'src/storage/settings.js': { ...settingsMod, loadSettings: async () => settings,
+      saveSettings: async next => { settings = next; } },
     'src/core/model-manager.js': { ModelManager: class { async ensureText() {} } },
     'src/content/post-badge.js': {
       closePanel() {}, refreshBadge() {},
@@ -117,7 +120,7 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     __import: async path => { assert.ok(modules[path], path); return modules[path]; },
     chrome: {
       runtime: { getURL: p => p, sendMessage: async () => ({}) },
-      storage: { onChanged: { addListener() {} } },
+      storage: { onChanged: { addListener(fn) { storageListener = fn; } } },
     },
     document: {
       querySelectorAll: selector => articles.filter(el => el.isConnected && (!selector.includes(':not(') || !el.dataset.jevitorBadge)),
@@ -152,6 +155,11 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     },
     async sweep() { intervals.forEach(fn => fn()); await settle(); },
     async finishDecision() { releaseDecision(); await settle(); },
+    async allowAuthors(authors) {
+      settings = { ...settings, allowedAuthors: authors };
+      storageListener({ [settingsMod.STORAGE_KEY]: { newValue: settings } }, 'local');
+      await settle();
+    },
   };
 }
 const blocked = el => el.classList.contains('jevitor-filtered') && Boolean(el.overlay);
@@ -206,5 +214,42 @@ const blocked = el => el.classList.contains('jevitor-filtered') && Boolean(el.ov
   await h.navigate('/home');
   check('late verdict is available when returning to the feed', blocked(reply));
 }
+
+{
+  const h = await harness();
+  await h.allowAuthors(['@trusted']);
+  const first = new Article('500', { author: '@Trusted' });
+  h.add(first); await h.flush();
+  check('allowlisted authors bypass classification case-insensitively', h.classified.length === 0 && !blocked(first));
+  await h.allowAuthors([]); await h.flush();
+  check('removing an author resumes filtering of existing posts', h.classified.length === 1 && blocked(first));
+  await h.allowAuthors(['@trusted']);
+  check('adding an author immediately clears an existing block', !blocked(first));
+  const another = new Article('501', { author: '@trusted' });
+  h.add(another); await h.flush();
+  check('future posts from an allowed author skip inference', h.classified.length === 1 && !blocked(another));
+  await h.sweep();
+  check('repair sweeps respect allowed authors', !blocked(first) && !blocked(another));
+}
+{
+  const h = await harness('/home', { delayed: true });
+  const post = new Article('600', { author: '@trusted' });
+  h.add(post); await h.flush();
+  await h.allowAuthors(['@trusted']); await h.finishDecision();
+  check('late classification cannot re-block a newly allowed author', !blocked(post));
+}
+{
+  const h = await harness();
+  const first = new Article('700', { author: '@trusted' });
+  const other = new Article('701', { author: '@trusted' });
+  h.add(first); h.add(other); await h.flush();
+  first.overlay.hooks.onAllowAuthor(first, '@trusted');
+  await settle();
+  check('overlay action allows all existing posts from the same author', !blocked(first) && !blocked(other));
+}
+check('new settings start with an empty author allowlist', settingsMod.defaultSettings().allowedAuthors.length === 0);
+check('migration normalizes and deduplicates author handles',
+  JSON.stringify(settingsMod.migrate({ allowedAuthors: ['Trusted', '@TRUSTED', '@unknown', 'not a handle'] }).allowedAuthors) === '["@trusted"]');
+check('unknown authors cannot be allowlisted', !settingsMod.isAuthorAllowed({ allowedAuthors: ['@unknown'] }, '@unknown'));
 
 console.log(`\n${passed} passed`);

@@ -162,6 +162,8 @@ function renderIntoPanel(ctx) {
       verdict: rec.verdict,
       note: rec.result?.backend === 'media-guard'
         ? 'Held because the attached image could not be inspected.'
+        : rec.result?.backend === 'author-allow'
+        ? 'Always allowed because this author is on your allowlist. Manage authors in Jevitor settings.'
         : 'Decided from your feedback, no model scores.',
     };
   } else if (!ctx.isActive()) {
@@ -170,7 +172,7 @@ function renderIntoPanel(ctx) {
     view = { title: 'Per-category scores', rows: [], verdict: null, note: 'Analyzing… (first model load can take a bit)' };
   }
   try {
-    view.mediaNote = mediaNoteFor(
+    view.mediaNote = rec?.result?.backend === 'author-allow' ? null : mediaNoteFor(
       ctx.getInput ? ctx.getInput(ctx.key) : null,
       rec?.result || null
     );
