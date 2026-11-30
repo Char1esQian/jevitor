@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Browser fixture for X media extraction (late images, CSS sensitive wraps,
+  srcset/AVIF, video posters, avatar decoys). Serve the repo root with any
+  static server, then open /scripts/fixtures/x-media.html. The page writes
+  window.__before / window.__after for inspection.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Jevitor media extraction fixture</title>
+  <style>
+    body { font: 14px system-ui; background: #111; color: #eee; }
+    article { border: 1px solid #333; margin: 12px; padding: 12px; }
+    .photo { width: 120px; height: 90px; background-size: cover; }
+  </style>
+</head>
+<body>
+  <h1>Media extraction fixture</h1>
+
+  <article data-testid="tweet" id="a1">
+    <div data-testid="tweetText">normal photo</div>
+    <div data-testid="tweetPhoto"><img alt="" src="https://pbs.twimg.com/media/PIC1?format=jpg&amp;name=small"></div>
+  </article>
+
+  <article data-testid="tweet" id="a2">
+    <div data-testid="tweetText">sensitive CSS wrap</div>
+    <div data-testid="tweetPhoto">
+      <div class="photo" style="background-image: url(&quot;https://pbs.twimg.com/media/BG2?format=jpg&quot;)"></div>
+    </div>
+  </article>
+
+  <article data-testid="tweet" id="a3">
+    <div data-testid="tweetText"></div>
+    <div data-testid="tweetPhoto"></div>
+  </article>
+
+  <article data-testid="tweet" id="a4">
+    <div data-testid="tweetText">avatar must not count</div>
+    <img alt="" src="https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_bigger.jpg">
+  </article>
+
+  <article data-testid="tweet" id="a5">
+    <div data-testid="tweetText">srcset only, AVIF rendition</div>
+    <div data-testid="tweetPhoto">
+      <img alt="" srcset="https://pbs.twimg.com/media/SRCSET?format=avif&amp;name=small 1x, https://pbs.twimg.com/media/SRCSET?format=avif&amp;name=medium 2x">
+    </div>
+  </article>
+
+  <article data-testid="tweet" id="a6">
+    <div data-testid="tweetText">video poster</div>
+    <div data-testid="videoPlayer"><video poster="https://pbs.twimg.com/amplify_video_thumb/9/img/poster.jpg" controls></video></div>
+  </article>
+
+  <pre id="out">running…</pre>
+
+  <script type="module">
+    import { XAdapter } from '/src/sites/x-adapter.js';
+
+    const adapter = new XAdapter();
+    const ids = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'];
+    const snap = () => Object.fromEntries(ids.map((id) => {
+      const input = adapter.extractContent(document.getElementById(id));
+      return [id, {
+        text: input.text,
+        hasMedia: input.hasMedia,
+        mediaKind: input.mediaKind,
+        mediaUrls: input.mediaUrls,
+      }];
+    }));
+
+    const before = snap();
+
+    // X hydrates the photo after the article is already in the DOM.
+    setTimeout(() => {
+      document.querySelector('#a3 [data-testid="tweetPhoto"]').innerHTML =
+        '<img alt="" src="https://pbs.twimg.com/media/LATE3?format=jpg&amp;name=small">';
+    }, 700);
+
+    setTimeout(() => {
+      const after = snap();
+      window.__before = before;
+      window.__after = after;
+      document.getElementById('out').textContent = JSON.stringify({ before, after }, null, 2);
+    }, 1500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Local secrets — never commit.
+.env
+env.local
+jevitor.env
+.env.local
+.env.*.local
+
+# Node
+node_modules/
+
+# OS noise
+Thumbs.db
+.DS_Store

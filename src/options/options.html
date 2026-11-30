@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jevitor Options — you define the slop</title>
+<link rel="stylesheet" href="options.css" />
+</head>
+<body>
+<main>
+  <header>
+    <h1>🧹 Jevitor settings</h1>
+    <p class="tagline">You define the slop. Jevitor cleans it up. Settings and stats stay on your device;
+      post text leaves it only through a hosted backend you configure (Google Decisions or BYOK).</p>
+  </header>
+
+  <section>
+    <h2>Master switch &amp; preset</h2>
+    <label><input type="checkbox" id="enabled" /> Filtering enabled</label>
+    <div class="presets" role="group" aria-label="Preset">
+      <button data-preset="conservative" type="button">Conservative</button>
+      <button data-preset="balanced" type="button">Balanced</button>
+      <button data-preset="aggressive" type="button">Aggressive</button>
+    </div>
+    <p class="muted">Presets shift every category around its own base threshold (±0.12).</p>
+  </section>
+
+  <section>
+    <h2>Decision backend</h2>
+    <label>Backend
+      <select id="backend">
+        <option value="google-decision">Google Decisions · gemini-decision-1 (default · free tier · sends post text to Google)</option>
+        <option value="local-embedding">Local embeddings (self-contained · ~25 MB one-time download)</option>
+        <option value="ollama-local">Ollama local GPU (best local quality · needs Ollama running · ~5 GB VRAM)</option>
+        <option value="local-heuristic">Local heuristic (fallback · private · no weights)</option>
+        <option value="cloud-byok">Cloud BYOK (any OpenAI-compatible endpoint · sends post text there)</option>
+      </select>
+    </label>
+    <div id="googleFields">
+      <label>API key <input id="googleKey" type="password" autocomplete="off" placeholder="AIza… (leave empty to use .env)" /></label>
+      <label>Model <input id="googleModel" type="text" placeholder="gemini-decision-1" /></label>
+      <label><input type="checkbox" id="googleMedia" /> Analyze attached images and video thumbnails</label>
+      <button id="googleTest" type="button">Test key</button>
+      <p class="muted">Get a free key at <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noreferrer">aistudio.google.com/api-keys</a>.
+        One request scores every enabled category at once (150–250 ms, no tokens generated).</p>
+      <p class="muted">No key yet? Copy <code>.env.example</code> to <code>.env</code> in the extension folder and
+        set <code>GEMINI_API_KEY</code>. A key typed here wins over the file. Reload the extension after editing it.</p>
+      <p class="warn">⚠️ Sends the post text to Google's Decisions API, plus attached image URLs when the
+        checkbox above is on (Google fetches the images; no handle, URL, post id, or history is sent).
+        Nothing is stored locally beyond the key and stats. Use a local backend if that is unacceptable.</p>
+    </div>
+    <div id="embedNote">
+      <p class="muted">Self-contained: the model runs inside the extension (no Ollama, no server).
+        First use downloads ~25 MB once, then it works offline. Uses CPU/RAM, not VRAM.</p>
+    </div>
+    <div id="ollamaFields">
+      <label>Ollama host <input id="ollamaHost" type="url" placeholder="http://localhost:11434" /></label>
+      <label>Model <input id="ollamaModel" type="text" placeholder="qwen3:8b" /></label>
+      <label>Unload after idle
+        <select id="ollamaKeep">
+          <option value="5m">5 minutes (recommended)</option>
+          <option value="1m">1 minute</option>
+          <option value="30m">30 minutes</option>
+          <option value="0">Immediately (maximum VRAM savings, slower first classify)</option>
+        </select>
+      </label>
+    </div>
+    <div id="cloudFields">
+      <label>Base URL <input id="cloudBase" type="url" placeholder="https://api.example.com/v1" /></label>
+      <label>API key <input id="cloudKey" type="password" autocomplete="off" placeholder="sk-…" /></label>
+      <label>Model <input id="cloudModel" type="text" placeholder="jev-1" /></label>
+      <p class="warn">⚠️ Cloud mode sends post text to the endpoint above. Local mode never sends text anywhere.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Model status</h2>
+    <p class="muted" id="ollamaStatus">…</p>
+    <p class="muted">Only the local tiers hold resources. Google Decisions and BYOK
+      hold nothing: they send a request and get scores back. The Ollama model is
+      evicted automatically after its keep-alive, and the embedding model is
+      released when the tab is idle.</p>
+  </section>
+
+  <section>
+    <h2>Reveal friction</h2>
+    <label>Mode
+      <select id="frictionMode">
+        <option value="hold">Press-and-hold (recommended)</option>
+        <option value="delay">Tap, then wait</option>
+        <option value="confirm">Two deliberate taps</option>
+        <option value="timed">Hold to reveal for 30s, then re-cover</option>
+      </select>
+    </label>
+    <label>Hold seconds <input id="holdSeconds" type="number" min="1" max="10" step="1" /></label>
+    <label>Delay seconds <input id="delaySeconds" type="number" min="2" max="15" step="1" /></label>
+    <label>Timed-reveal seconds <input id="revealSeconds" type="number" min="10" max="120" step="5" /></label>
+  </section>
+
+  <section>
+    <h2>Tell X “not interested”</h2>
+    <label><input type="checkbox" id="xfbAuto" /> Automatically send “Not interested” for strongly blocked posts</label>
+    <label>Minimum score
+      <input id="xfbMin" type="number" min="0.5" max="0.99" step="0.01" value="0.9" />
+    </label>
+    <p class="muted">Runs only on the For You timeline, only for <strong>block</strong> categories,
+      and at most 8 times per minute (one per author every 5 minutes). X treats this as a strong
+      negative signal, so the same content is recommended less often.</p>
+    <p class="warn">⚠️ This clicks X's own “…” menu in your logged-in session. English and Chinese
+      menu labels are recognized; if X changes the menu, Jevitor stops instead of clicking the
+      wrong item. Automating clicks can hit rate limits. Turn this off if you see errors.</p>
+  </section>
+
+  <section>
+    <h2>Categories</h2>
+    <p class="muted">Block categories hide posts at/above their threshold. Preserve categories veto blocks —
+      useful technical content survives even if it trips a block rule.</p>
+    <ul id="catList"></ul>
+    <button id="resetCats" type="button">Reset categories to improved defaults</button>
+    <p class="muted">Jevitor's built-in category descriptions improve over time (better
+      descriptions = better zero-shot judgment). Resetting replaces the five
+      built-ins; your own custom categories are kept.</p>
+    <form id="addForm">
+      <h3>Add your own category</h3>
+      <label>Name <input id="newName" required maxlength="80" placeholder="e.g. crypto promotion" /></label>
+      <label>Description <textarea id="newDesc" rows="2" maxlength="500"
+        placeholder="What counts? e.g. posts shilling coins, presales, 100x claims…"></textarea></label>
+      <label>Threshold <input id="newThreshold" type="number" min="0.05" max="0.99" step="0.01" value="0.75" /></label>
+      <label>Mode
+        <select id="newMode"><option value="block">Block</option><option value="preserve">Preserve</option></select>
+      </label>
+      <button type="submit">Add category</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Local stats</h2>
+    <p id="statsLine" class="muted">…</p>
+    <button id="resetStats" type="button">Reset stats</button>
+  </section>
+
+  <p id="saved" role="status" aria-live="polite"></p>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

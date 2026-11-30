@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Jevitor overlay fixture</title>
+  <link rel="stylesheet" href="/src/content/filter.css">
+  <style>
+    body { font: 15px system-ui; background: #000; color: #e7e9ea; padding: 24px; }
+    article { width: 420px; max-width: 100%; border: 1px solid #2f3336; border-radius: 14px; overflow: hidden; background: #16191d; }
+    .post { padding: 12px; }
+    [data-testid="tweetPhoto"] { height: 240px; background: linear-gradient(135deg, #ff5f6d, #ffc371); }
+  </style>
+</head>
+<body>
+  <article data-testid="tweet" id="a1">
+    <div class="post">
+      <strong>DailyDoseSero</strong> @DailyDoseSero
+      <p>this post should be covered by the mosaic</p>
+      <div data-testid="tweetPhoto"></div>
+    </div>
+  </article>
+
+  <script type="module">
+    import { mountOverlay, unmountOverlay } from '/src/content/filter-ui.js';
+    const params = new URLSearchParams(location.search);
+    const article = document.getElementById('a1');
+    if (params.has('width')) article.style.width = `${Number(params.get('width')) || 420}px`;
+    const originalHeight = article.getBoundingClientRect().height;
+    const category = { id: 'thirst', name: 'thirst trap', threshold: 0.72, mode: 'block', enabled: true };
+    const score = { categoryId: category.id, name: category.name, probability: 0.97 };
+    const details = {
+      result: { backend: 'local-heuristic', scores: [score] },
+      verdict: { filtered: true, triggered: [score] },
+      categories: [category],
+    };
+    article.classList.add('jevitor-filtered');
+    article.dataset.jevitorReason = 'Thirst Trap · 97%';
+    mountOverlay(article, {
+      mode: params.get('mode') || 'hold', holdSeconds: 2, delaySeconds: 1, revealSeconds: 3,
+    }, { onFeedback: () => {
+      unmountOverlay(article);
+      article.classList.remove('jevitor-filtered');
+    } }, params.has('details') ? details : null);
+    article.dataset.originalHeight = originalHeight;
+    window.__mounted = true;
+  </script>
+</body>
+</html>

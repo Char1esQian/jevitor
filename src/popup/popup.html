@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jevitor</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+<main>
+  <header>
+    <span aria-hidden="true">🧹</span>
+    <h1>Jevitor</h1>
+    <label class="switch">
+      <input type="checkbox" id="enabled" />
+      <span>On</span>
+    </label>
+  </header>
+
+  <p class="tagline">You define the slop. Jevitor cleans it up.</p>
+
+  <section class="status">
+    <p id="modelLine" class="muted">checking model…</p>
+  </section>
+
+  <section>
+    <h2>Preset</h2>
+    <div class="presets" role="group" aria-label="Filtering preset">
+      <button data-preset="conservative" type="button">Conservative</button>
+      <button data-preset="balanced" type="button">Balanced</button>
+      <button data-preset="aggressive" type="button">Aggressive</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Backend</h2>
+    <p id="backendLine" class="muted">…</p>
+  </section>
+
+  <section>
+    <h2>This session</h2>
+    <p id="statsLine" class="muted">…</p>
+  </section>
+
+  <footer>
+    <a href="../options/options.html" target="_blank" rel="noreferrer">Categories, thresholds &amp; API key →</a>
+  </footer>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

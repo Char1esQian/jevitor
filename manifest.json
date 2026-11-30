@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Jevitor — janitor for your feed",
+  "version": "0.4.3",
+  "description": "You define the slop. Jevitor cleans it up. User-defined semantic feed filter with a hosted decision-model default and fully local tiers.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png"
+    }
+  },
+  "options_page": "src/options/options.html",
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "http://localhost:11434/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*"
+  ],
+  "optional_host_permissions": [
+    "https://www.youtube.com/*",
+    "https://www.bilibili.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["src/content/content.js"],
+      "css": ["src/content/filter.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*", "src/core/*.js", "src/core/backends/*.js", "src/sites/*.js", "src/content/*.js", "src/storage/*.js"],
+      "matches": ["https://x.com/*", "https://twitter.com/*"]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

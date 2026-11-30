@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Jevitor media gate fixture</title>
+  <style>
+    body { font: 15px system-ui; background: #000; color: #e7e9ea; padding: 24px; }
+    article { width: 420px; border: 1px solid #2f3336; border-radius: 14px; margin-bottom: 18px; background: #16191d; }
+    [data-testid="tweetPhoto"] { height: 200px; background: linear-gradient(135deg, #ff5f6d, #ffc371); position: relative; }
+    .gate-blur { filter: blur(24px); }
+    .gate-label { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- 1. X's gate, signalled by copy inside the media wrapper. -->
+  <article data-testid="tweet" id="gated-copy">
+    <div class="post">
+      <div data-testid="tweetText">hmm</div>
+      <div class="media" aria-label="The following media includes potentially sensitive content.">
+        <div data-testid="tweetPhoto" class="gate-blur">
+          <img src="https://pbs.twimg.com/media/AAA?format=jpg" alt="">
+          <div class="gate-label">View</div>
+        </div>
+      </div>
+      <a href="/someone/status/111">link</a>
+    </div>
+  </article>
+
+  <!-- 2. X's gate, signalled only by the CSS blur X applies. -->
+  <article data-testid="tweet" id="gated-blur">
+    <div class="post">
+      <div data-testid="tweetText">hmm</div>
+      <div class="media">
+        <div data-testid="tweetPhoto">
+          <img src="https://pbs.twimg.com/media/BBB?format=jpg" alt="" style="filter: blur(30px)">
+        </div>
+      </div>
+      <a href="/someone/status/222">link</a>
+    </div>
+  </article>
+
+  <!-- 3. Ordinary photo: must NOT be treated as gated. -->
+  <article data-testid="tweet" id="plain">
+    <div class="post">
+      <div data-testid="tweetText">a normal photo</div>
+      <div class="media">
+        <div data-testid="tweetPhoto">
+          <img src="https://pbs.twimg.com/media/CCC?format=jpg" alt="">
+        </div>
+      </div>
+      <a href="/someone/status/333">link</a>
+    </div>
+  </article>
+
+  <!-- 4. A caption that talks about sensitive content must NOT be gated. -->
+  <article data-testid="tweet" id="discussion">
+    <div class="post">
+      <div data-testid="tweetText">New rules for sensitive content on social platforms</div>
+      <div class="media">
+        <div data-testid="tweetPhoto">
+          <img src="https://pbs.twimg.com/media/DDD?format=jpg" alt="">
+        </div>
+      </div>
+      <a href="/someone/status/444">link</a>
+    </div>
+  </article>
+
+  <script type="module">
+    import { XAdapter } from '/src/sites/x-adapter.js';
+    const adapter = new XAdapter();
+    const out = {};
+    for (const a of document.querySelectorAll('article')) {
+      const input = adapter.extractContent(a);
+      out[a.id] = { gated: input.mediaGated, media: input.mediaUrls.length, text: input.text };
+    }
+    window.__gate = out;
+  </script>
+</body>
+</html>

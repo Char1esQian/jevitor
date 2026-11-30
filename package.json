@@ -1,0 +1,18 @@
+{
+  "name": "jevitor",
+  "version": "0.4.3",
+  "type": "module",
+  "description": "Jevitor — the janitor for your feed (browser extension, no bundler)",
+  "scripts": {
+    "test:google": "node scripts/test-google-backend.mjs",
+    "test:media": "node scripts/test-media-extract.mjs",
+    "test:media-policy": "node scripts/test-media-policy.mjs",
+    "test:ollama": "node scripts/test-ollama-backend.mjs",
+    "test:embedding": "node scripts/test-embedding.mjs",
+    "test:panel": "node scripts/test-scores-panel.mjs",
+    "test:xfb": "node scripts/test-x-feedback.mjs",
+    "test:adversarial": "node scripts/test-adversarial.mjs",
+    "test:adversarial-zh": "node scripts/test-adversarial-zh.mjs",
+    "test:smoke": "node scripts/smoke.mjs"
+  }
+}

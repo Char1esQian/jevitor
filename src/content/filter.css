@@ -1,0 +1,287 @@
+/* Jevitor overlay styles: neutral pending shimmer + mosaic cover.
+   Applied inside X tweet articles; namespaced .jevitor-* to avoid collisions. */
+
+/* While classifying: subtle shimmer, no layout shift, no content flash. */
+article.jevitor-pending {
+  position: relative;
+}
+article.jevitor-pending::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 40%, rgba(120, 130, 140, 0.12) 50%, transparent 60%);
+  background-size: 200% 100%;
+  animation: jevitor-shimmer 1.2s linear infinite;
+}
+@keyframes jevitor-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
+}
+
+/* Media URL still hydrating: hide the picture, never the text. A caption-less
+   explicit photo must not be readable while the classifier waits. */
+article.jevitor-media-pending [data-testid="tweetPhoto"],
+article.jevitor-media-pending [data-testid="videoPlayer"],
+article.jevitor-media-pending [data-testid="videoComponent"],
+article.jevitor-media-pending video {
+  filter: blur(24px) saturate(0.4);
+  transition: filter 140ms ease-out;
+}
+article.jevitor-media-pending [data-testid="tweetPhoto"] a {
+  pointer-events: none;
+}
+
+/* Filtered posts: blur the original content underneath the overlay. */
+article.jevitor-filtered > div:not(.jevitor-overlay) {
+  filter: blur(14px) saturate(0.6);
+  pointer-events: none;
+  user-select: none;
+}
+article.jevitor-filtered {
+  position: relative;
+  /* Keep our high overlay z-index inside this article, so it covers X's
+     sensitive-media gate but never escapes above the page chrome. */
+  isolation: isolate;
+}
+/* Keep the post mounted for X's menus and live updates, but let only the
+   compact card take up space. Revealing removes these layout overrides so
+   the post returns to its natural size, including newly loaded media. */
+article.jevitor-filtered:not(.jevitor-revealed) {
+  min-height: 0;
+}
+article.jevitor-filtered:not(.jevitor-revealed) > :not(.jevitor-overlay) {
+  position: absolute;
+  inset: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+/* CSS-only backstop: even if X removes the overlay node, the post never
+   appears as a clean image while the repair loop restores the card. */
+article.jevitor-filtered::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 12px;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(rgba(20, 24, 28, 0.72) 0% 25%, rgba(34, 40, 46, 0.72) 0% 50%) 0 0 / 22px 22px,
+    rgba(15, 18, 22, 0.82);
+}
+article.jevitor-revealed > div:not(.jevitor-overlay) {
+  filter: none;
+  pointer-events: auto;
+  user-select: auto;
+}
+article.jevitor-revealed::before {
+  display: none;
+}
+
+.jevitor-overlay {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background:
+    repeating-conic-gradient(rgba(20, 24, 28, 0.72) 0% 25%, rgba(34, 40, 46, 0.72) 0% 50%) 0 0 / 22px 22px,
+    rgba(15, 18, 22, 0.82);
+  backdrop-filter: blur(2px);
+  z-index: 9999;
+  border-radius: 12px;
+}
+.jevitor-overlay.jevitor-revealed {
+  display: none;
+}
+
+.jevitor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  width: 100%;
+  color: #e7e9ea;
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.jevitor-title {
+  grid-column: 1;
+  grid-row: 1;
+  font-weight: 700;
+  font-size: 12px;
+}
+.jevitor-reason {
+  grid-column: 1;
+  grid-row: 2;
+  color: #f7b731;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.jevitor-reveal {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  max-width: 180px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid #1d9bf0;
+  background: transparent;
+  color: #1d9bf0;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.jevitor-reveal:active {
+  background: rgba(29, 155, 240, 0.15);
+}
+.jevitor-reveal.jevitor-armed {
+  border-color: #f7b731;
+  color: #f7b731;
+}
+.jevitor-progress {
+  grid-column: 2;
+  grid-row: 3;
+  height: 3px;
+  background: #2f3336;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.jevitor-bar {
+  height: 100%;
+  width: 0%;
+  background: #1d9bf0;
+}
+.jevitor-feedback {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  font-size: 12px;
+  color: #71767b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.jevitor-feedback button {
+  background: none;
+  border: none;
+  color: #71767b;
+  cursor: pointer;
+  font-size: 12px;
+  text-decoration: underline;
+}
+/* Automation receipt: proves a "Not interested" click left this browser. */
+.jevitor-xfb {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #00ba7c;
+  text-align: center;
+}
+.jevitor-xfb.jevitor-xfb-skip { color: #f7b731; }
+
+/* Per-post badge injected next to the "…" / Grok affordance. */
+.jevitor-badge {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.55;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.jevitor-badge:hover {
+  opacity: 1;
+  background: rgba(113, 118, 123, 0.15);
+}
+.jevitor-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #71767b;
+  margin-left: 2px;
+  display: inline-block;
+}
+.jevitor-st-allowed .jevitor-dot { background: #00ba7c; }
+.jevitor-st-filtered .jevitor-dot { background: #f7b731; }
+.jevitor-st-pending .jevitor-dot { animation: jevitor-blink 1.2s ease-in-out infinite; }
+@keyframes jevitor-blink {
+  50% { opacity: 0.25; }
+}
+
+/* Hover popover (lives on <body>, outside the article). */
+.jevitor-tipwrap {
+  position: fixed;
+  z-index: 10000;
+  width: 264px;
+}
+.jevitor-tip {
+  background: #16191d;
+  color: #e7e9ea;
+  border: 1px solid #2f3336;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+.jevitor-tiphead { font-weight: 700; margin-bottom: 2px; }
+.jevitor-verdict { font-weight: 700; margin: 2px 0 4px; color: #00ba7c; }
+.jevitor-verdict.is-filtered { color: #f7b731; }
+.jevitor-row { margin-top: 8px; }
+.jevitor-rowhead { display: flex; justify-content: space-between; gap: 8px; }
+.jevitor-rpct { font-variant-numeric: tabular-nums; }
+.jevitor-row.is-over .jevitor-rpct { color: #f7b731; font-weight: 700; }
+.jevitor-track {
+  position: relative;
+  height: 5px;
+  background: #2f3336;
+  border-radius: 999px;
+  margin-top: 3px;
+}
+.jevitor-fill { height: 100%; border-radius: 999px; background: #1d9bf0; }
+.jevitor-row.is-over .jevitor-fill { background: #f7b731; }
+.jevitor-thr {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fff;
+  opacity: 0.8;
+}
+.jevitor-rsub { font-size: 11px; color: #71767b; margin-top: 1px; }
+.jevitor-keep { opacity: 0.6; font-weight: 400; }
+.jevitor-empty { opacity: 0.75; margin-top: 6px; }
+.jevitor-medianote { margin-top: 6px; font-size: 11px; color: #f7b731; opacity: 0.9; }
+.jevitor-goptions {
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: #1d9bf0;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+
+/* "Why?" expander inside the filtered-post overlay card. */
+.jevitor-details {
+  grid-column: 1;
+  grid-row: 3;
+  justify-self: start;
+  background: none;
+  border: none;
+  color: #1d9bf0;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+.jevitor-detailspanel { grid-column: 1 / -1; grid-row: 5; max-height: 240px; overflow: auto; }
+.jevitor-detailspanel .jevitor-tip { border: none; padding: 0; box-shadow: none; }
