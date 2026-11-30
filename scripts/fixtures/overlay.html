@@ -8,6 +8,7 @@
     body { font: 15px system-ui; background: #000; color: #e7e9ea; padding: 24px; }
     article { width: 420px; max-width: 100%; border: 1px solid #2f3336; border-radius: 14px; overflow: hidden; background: #16191d; }
     .post { padding: 12px; }
+    .host-layout:hover > .post { filter: none; transform: translateZ(0); }
     [data-testid="tweetPhoto"] { height: 240px; background: linear-gradient(135deg, #ff5f6d, #ffc371); }
   </style>
 </head>
@@ -24,6 +25,14 @@
     import { mountOverlay, unmountOverlay } from '/src/content/filter-ui.js';
     const params = new URLSearchParams(location.search);
     const article = document.getElementById('a1');
+    // Reproduce host-page inline layout and hover/compositing rules that can
+    // defeat positioning or blur alone. The blocked post must not be painted.
+    if (params.has('host-layout')) {
+      article.classList.add('host-layout');
+      article.style.display = 'flex';
+      article.style.flexDirection = 'row';
+      article.querySelector('.post').style.cssText = 'position: relative; display: flex; flex-direction: column; min-width: 0; filter: none';
+    }
     if (params.has('width')) article.style.width = `${Number(params.get('width')) || 420}px`;
     const originalHeight = article.getBoundingClientRect().height;
     const category = { id: 'thirst', name: 'thirst trap', threshold: 0.72, mode: 'block', enabled: true };

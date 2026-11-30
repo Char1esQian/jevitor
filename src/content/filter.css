@@ -44,17 +44,16 @@ article.jevitor-filtered {
      sensitive-media gate but never escapes above the page chrome. */
   isolation: isolate;
 }
-/* Keep the post mounted for X's menus and live updates, but let only the
-   compact card take up space. Revealing removes these layout overrides so
-   the post returns to its natural size, including newly loaded media. */
+/* Keep the DOM mounted for X's menus and live updates, but do not paint or
+   lay out blocked content. Positioning/blur alone can be overridden by X's
+   inline styles and expose content beside the card when hovering. Revealing
+   removes this rule and restores the post's own display and natural size. */
 article.jevitor-filtered:not(.jevitor-revealed) {
   min-height: 0;
 }
 article.jevitor-filtered:not(.jevitor-revealed) > :not(.jevitor-overlay) {
-  position: absolute;
-  inset: 0;
-  max-height: 100%;
-  overflow: hidden;
+  /* X sets display inline; our blocked state must win until revealed. */
+  display: none !important;
 }
 /* CSS-only backstop: even if X removes the overlay node, the post never
    appears as a clean image while the repair loop restores the card. */
@@ -89,7 +88,6 @@ article.jevitor-revealed::before {
   background:
     repeating-conic-gradient(rgba(20, 24, 28, 0.72) 0% 25%, rgba(34, 40, 46, 0.72) 0% 50%) 0 0 / 22px 22px,
     rgba(15, 18, 22, 0.82);
-  backdrop-filter: blur(2px);
   z-index: 9999;
   border-radius: 12px;
 }
