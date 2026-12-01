@@ -107,3 +107,21 @@ test('fixture server rejects environment files and encoded path traversal', asyn
     expect((await request.get(path)).status()).toBe(404);
   }
 });
+
+test('touch hold consumes the release click before the post navigation handler', async ({ page }) => {
+  await page.goto('/scripts/fixtures/ios.html');
+  const bait = page.locator('#bait');
+  await expect(bait).toHaveAttribute('data-jevitor-cover', 'blocked');
+  await bait.evaluate(el => el.addEventListener('click', () => { el.dataset.entered = 'true'; }, true));
+  await page.clock.install();
+  const reveal = bait.locator('.jevitor-reveal');
+  await reveal.dispatchEvent('pointerdown', { button: 0, pointerType: 'touch', pointerId: 1 });
+  await page.clock.runFor(3100);
+  await expect(bait.locator('.jevitor-gesture-shield')).toBeAttached();
+  await bait.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 1 });
+  await bait.locator('.post').dispatchEvent('click', { detail: 1 });
+  await expect(bait).not.toHaveAttribute('data-entered', 'true');
+  await expect(bait.locator('.post')).toBeVisible();
+  await bait.locator('.post').tap();
+  await expect(bait).toHaveAttribute('data-entered', 'true');
+});

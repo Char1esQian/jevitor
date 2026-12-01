@@ -16,6 +16,7 @@ const files = [
   'src/core/backends/google-backend.js', 'src/core/backends/local-backend.js',
   'src/sites/x-adapter.js', 'src/storage/settings.js',
   'src/content/content.js', 'src/content/filter-ui.js', 'src/content/filter.css',
+  'src/content/reveal-gesture.js',
   'src/content/post-badge.js', 'src/content/scores-panel.js', 'src/content/x-feedback.js',
   'src/popup/popup.html', 'src/popup/popup.js', 'src/popup/popup.css',
   'src/options/options.html', 'src/options/options.js', 'src/options/options.css',

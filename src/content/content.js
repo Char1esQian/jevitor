@@ -22,6 +22,8 @@
   const items = new Map();
   /** @type {Map<string, { result: any | null, verdict: any | null }>} scores per post for the badge */
   const results = new Map();
+  /** Deliberate reveals survive DOM copies/SPA navigation within this tab. */
+  const revealedPosts = new Map();
   /** keys with an in-flight on-demand classify (hover beat the batch) */
   const busyClassify = new Set();
   /** key -> every article element showing it (quotes/retweets/duplicate nodes) */
@@ -334,17 +336,21 @@
         allowAuthorItem(it);
         continue;
       }
+      const revealed = revealFor(key);
       for (const el of elsFor(it)) {
         if (!C.adapter.shouldFilter(el)) {
           exemptForContext(el);
           continue;
         }
-        if (!el.isConnected || el.dataset.jevitorCover === 'revealed'
-          || el.querySelector(':scope > .jevitor-overlay')?.dataset?.jevitorCover === 'revealed') continue;
+        if (!el.isConnected) continue;
         const overlay = el.querySelector(':scope > .jevitor-overlay');
-        if (overlay && el.classList.contains('jevitor-filtered')) continue;
+        const isRevealed = el.dataset.jevitorCover === 'revealed' || overlay?.dataset?.jevitorCover === 'revealed';
+        if (revealed && isRevealed && overlay) continue;
+        if (!isRevealed && !revealed && overlay && el.classList.contains('jevitor-filtered')) continue;
         try {
-          if (overlay) {
+          if (isRevealed || revealed) {
+            renderFilteredOn(it, el, rec.result, rec.verdict);
+          } else if (overlay) {
             // React reset the article's className but left our node: re-apply
             // the filtered class instead of rebuilding (and losing) the card.
             C.adapter.applyFilter(el, rec.result, rec.verdict);
@@ -632,8 +638,15 @@
 
   function overlayHooks(it) {
     return {
-      onBypass: () => {
+      onBypass: (article, state) => {
+        revealedPosts.set(revealKey(it.key), { expiresAt: state?.expiresAt ?? null });
+        if (revealedPosts.size > 1000) revealedPosts.delete(revealedPosts.keys().next().value);
+        syncRevealCopies(it, article);
         void chrome.runtime.sendMessage({ type: 'jevitor:stat', key: 'bypass' }).catch(() => {});
+      },
+      onCover: (article) => {
+        revealedPosts.delete(revealKey(it.key));
+        syncRevealCopies(it, article);
       },
       onFeedback: (article, kind) => {
         void handleFeedback(it, kind).catch((e) => console.warn('[jevitor] feedback failed:', e));
@@ -642,6 +655,34 @@
         void allowAuthor(author).catch((e) => console.warn('[jevitor] author allow failed:', e));
       },
     };
+  }
+
+  function revealKey(key) {
+    // A status ID is stable even if X changes the author's permalink spelling
+    // or uses /i/web/status in a detail view.
+    const id = items.get(key)?.input.url?.match(/\/status\/(\d+)(?:[/?#]|$)/)?.[1];
+    return id ? `x:status:${id}` : key;
+  }
+
+  function revealFor(key) {
+    const state = revealedPosts.get(revealKey(key));
+    if (state && state.expiresAt !== null && state.expiresAt <= Date.now()) {
+      revealedPosts.delete(revealKey(key));
+      return null;
+    }
+    return state || null;
+  }
+
+  function syncRevealCopies(it, source) {
+    const sharedKey = revealKey(it.key);
+    for (const [key, rec] of results) {
+      if (!rec?.verdict?.filtered || revealKey(key) !== sharedKey) continue;
+      const copy = items.get(key);
+      if (!copy) continue;
+      for (const el of elsFor(copy)) {
+        if (el !== source && el.isConnected) renderFilteredOn(copy, el, rec.result, rec.verdict);
+      }
+    }
   }
 
   /** Cover one DOM copy. Idempotent: mountOverlay replaces its own overlay. */
@@ -656,10 +697,11 @@
       verdict,
       categories: C.settings.categories,
       input: it.input,
-    });
+    }, revealFor(it.key));
   }
 
   function allowItem(it, result = null, verdict = null) {
+    revealedPosts.delete(revealKey(it.key));
     it.state = C.types.ItemState.ALLOWED;
     for (const el of elsFor(it)) markAllowed(el);
     recordResult(it, result, verdict || { filtered: false, triggered: [], preservedBy: null, top: null });
@@ -772,6 +814,7 @@
    */
   function pickFeedbackEl(it) {
     if (!it) return null;
+    if (revealFor(it.key)) return null;
     const els = elsFor(it);
     if (C.settingsMod.isAuthorAllowed(C.settings, it.input.author)) return null;
     if (els.some((el) => el.dataset.jevitorCover === 'revealed'

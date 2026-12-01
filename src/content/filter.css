@@ -102,6 +102,14 @@ article:is([data-jevitor-cover="blocked"], :has(> .jevitor-overlay[data-jevitor-
   cursor: pointer;
 }
 .jevitor-rehide[hidden] { display: none; }
+.jevitor-gesture-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 10001;
+  background: transparent;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
 .jevitor-overlay button:focus-visible { outline: 2px solid #e7e9ea; outline-offset: 3px; }
 
 .jevitor-card {

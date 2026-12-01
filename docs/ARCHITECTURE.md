@@ -366,6 +366,11 @@ Implemented with `visibilitychange` + `chrome.alarms` heartbeat in SW.
   loss, or backgrounding cancels a hold; key repeats cannot restart it.
 - A floating “Hide again” button preserves the revealed post's natural size.
   Unmounting an overlay disposes its timers, animation frames, and listeners.
+- Pointer holds use a temporary transparent shield plus a capture-phase guard
+  for release/click events. This prevents X's post-navigation handlers from
+  receiving the click after the reveal changes layout. A new deliberate press
+  remains usable. Per-tab reveal state is keyed by status ID, restored across
+  DOM copies/SPA navigation, and cleared by Hide again or the original expiry.
 - “Always allow this author” stores a normalized X handle in local settings.
   Existing and future posts bypass classification, including late in-flight
   decisions. Options can add/remove handles; removal resumes normal filtering.

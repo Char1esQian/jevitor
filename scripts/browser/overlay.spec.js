@@ -147,3 +147,25 @@ test('narrow cards do not overflow and their score breakdown stays usable', asyn
   expect(await page.locator('#a1').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.locator('.post')).toBeHidden();
 });
+
+test('releasing a successful hold never opens a clickable post underneath', async ({ page }) => {
+  await open(page, 'hold', '&clickable');
+  await pointerReveal(page);
+  await fullSize(page);
+  await expect(page.locator('#a1')).not.toHaveAttribute('data-entered', 'true');
+  expect(page.url()).toContain('/scripts/fixtures/overlay.html');
+  // A separate intentional click after releasing still opens the post.
+  await page.locator('#a1 > .post').click();
+  await expect(page.locator('#a1')).toHaveAttribute('data-entered', 'true');
+});
+
+test('an early release does not open the post or reveal its content', async ({ page }) => {
+  await open(page, 'hold', '&clickable');
+  await page.locator('.jevitor-reveal').hover();
+  await page.mouse.down();
+  await page.clock.runFor(700);
+  await page.mouse.up();
+  await page.clock.runFor(2200);
+  await expect(page.locator('.post')).toBeHidden();
+  await expect(page.locator('#a1')).not.toHaveAttribute('data-entered', 'true');
+});

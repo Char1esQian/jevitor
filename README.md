@@ -118,6 +118,10 @@ reveal, focus the reveal button and hold **Space** or **Enter**, or hold the
 mouse button. Releasing early or moving keyboard focus cancels the hold.
 Revealed posts keep their natural size and show a small **Hide again** button.
 Timed reveals also hide themselves when the configured time expires.
+Holding to reveal shields the post until release, so the release click cannot
+open it accidentally. Your reveal follows the same post through in-page
+navigation in the current tab. **Hide again** clears it for every copy; timed
+reveals retain their original expiry rather than restarting on navigation.
 
 Choose **Always allow this author** on a blocked post to allow that author's
 existing and future posts without classification. Handles are matched without

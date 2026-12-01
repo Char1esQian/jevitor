@@ -25,6 +25,12 @@
     import { mountOverlay, unmountOverlay } from '/src/content/filter-ui.js';
     const params = new URLSearchParams(location.search);
     const article = document.getElementById('a1');
+    if (params.has('clickable')) {
+      article.addEventListener('click', () => {
+        article.dataset.entered = 'true';
+        history.pushState({}, '', '/demo/status/100');
+      }, true);
+    }
     // Reproduce host-page inline layout and hover/compositing rules that can
     // defeat positioning or blur alone. The blocked post must not be painted.
     if (params.has('host-layout')) {

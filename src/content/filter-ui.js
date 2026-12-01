@@ -20,17 +20,19 @@ export const FRICTION_COPY = {
 
 import { scoreRows, renderScoresPanel, mediaNoteFor, mediaSummary, backendLabel } from './scores-panel.js';
 import { normalizeAuthor } from '../storage/settings.js';
+import { guardRevealGesture } from './reveal-gesture.js';
 
 const cleanups = new WeakMap();
 
 /**
  * @param {Element} article - Already marked filtered (has data-jevitor-reason).
  * @param {{ mode: string, holdSeconds: number, delaySeconds: number, revealSeconds: number }} friction
- * @param {{ onBypass?: (article: Element) => void, onFeedback?: (article: Element, kind: 'should-block'|'should-allow') => void, onAllowAuthor?: (article: Element, author: string) => void }} hooks
+ * @param {{ onBypass?: (article: Element, state: { expiresAt: number|null }) => void, onCover?: (article: Element) => void, onFeedback?: (article: Element, kind: 'should-block'|'should-allow') => void, onAllowAuthor?: (article: Element, author: string) => void }} hooks
  * @param {{ result: any, verdict: any, categories: any[], input?: any } | null} details - Score breakdown for the "why?" expander.
+ * @param {{ expiresAt: number|null } | null} initialReveal - Restore the same post's reveal without counting another bypass.
  * @returns {() => void} cleanup fn
  */
-export function mountOverlay(article, friction, hooks = {}, details = null) {
+export function mountOverlay(article, friction, hooks = {}, details = null, initialReveal = null) {
   unmountOverlay(article);
   const reason = article.dataset.jevitorReason || 'Filtered';
 
@@ -70,6 +72,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
   const rehide = overlay.querySelector('.jevitor-rehide');
   let revealTimer = 0;
   let resetFriction = () => {};
+  let gesture = null;
 
   const cover = () => {
     clearTimeout(revealTimer);
@@ -81,6 +84,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
     const restoreFocus = document.activeElement === rehide;
     rehide.hidden = true;
     if (restoreFocus) btn.focus({ preventScroll: true });
+    hooks.onCover?.(article);
   };
   rehide.addEventListener('click', cover);
   rehide.addEventListener('keydown', (event) => {
@@ -89,7 +93,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
     if (event.repeat && (event.key === ' ' || event.key === 'Enter')) event.preventDefault();
   });
 
-  const reveal = (timed) => {
+  const reveal = (timed, restored = null) => {
     const restoreFocus = document.activeElement === btn;
     resetFriction();
     overlay.dataset.jevitorCover = 'revealed';
@@ -97,10 +101,12 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
     overlay.classList.add('jevitor-revealed');
     article.classList.add('jevitor-revealed');
     rehide.hidden = false;
+    gesture?.showShield();
     if (restoreFocus) rehide.focus({ preventScroll: true });
-    hooks.onBypass?.(article);
-    if (timed) {
-      revealTimer = setTimeout(cover, friction.revealSeconds * 1000);
+    const expiresAt = restored ? restored.expiresAt : timed ? Date.now() + friction.revealSeconds * 1000 : null;
+    if (!restored) hooks.onBypass?.(article, { expiresAt });
+    if (expiresAt !== null) {
+      revealTimer = setTimeout(cover, Math.max(0, expiresAt - Date.now()));
     }
   };
 
@@ -110,6 +116,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
     let start = 0;
     let holding = false;
     const tick = () => {
+      if (!article.isConnected) { reset(); return; }
       const p = Math.min(1, (performance.now() - start) / need);
       if (bar) bar.style.width = `${Math.round(p * 100)}%`;
       if (p >= 1) {
@@ -129,6 +136,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
       if (e.button !== 0) return;
       e.preventDefault();
       if (holding) return;
+      gesture = guardRevealGesture(article, e.pointerId, reset);
       holding = true;
       start = performance.now();
       raf = requestAnimationFrame(tick);
@@ -255,12 +263,18 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
   }
 
   // Prevent clicks from falling through to the obscured post.
-  const swallow = (e) => e.stopPropagation();
+  const swallow = (e) => {
+    if (['click', 'dblclick', 'auxclick'].includes(e.type)) e.preventDefault();
+    e.stopPropagation();
+  };
   for (const event of ['pointerdown', 'mousedown', 'click', 'dblclick', 'keydown', 'keyup']) {
     overlay.addEventListener(event, swallow);
   }
 
   article.appendChild(overlay);
+  if (initialReveal && (initialReveal.expiresAt === null || initialReveal.expiresAt > Date.now())) {
+    reveal(initialReveal.expiresAt !== null, initialReveal);
+  }
   const cleanup = () => {
     resetFriction();
     clearTimeout(revealTimer);

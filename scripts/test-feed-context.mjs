@@ -74,6 +74,7 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     friction: { mode: 'confirm' },
   };
   let storageListener;
+  let now = Date.now();
   class Adapter extends XAdapter {
     shouldFilter(el) { return shouldFilterXPost(location.pathname, el.input.url); }
     extractContent(el) { return el.input; }
@@ -89,7 +90,11 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     }
   }
   const ui = {
-    mountOverlay(el, _friction, hooks) { el.overlay = { hooks, dataset: { jevitorCover: 'blocked' } }; },
+    mountOverlay(el, _friction, hooks, _details, state) {
+      const cover = state && (state.expiresAt === null || state.expiresAt > now) ? 'revealed' : 'blocked';
+      el.dataset.jevitorCover = cover;
+      el.overlay = { hooks, initialReveal: state, dataset: { jevitorCover: cover } };
+    },
     unmountOverlay(el) { el.overlay = null; delete el.dataset.jevitorCover; el.classList.remove('jevitor-revealed'); },
   };
   const modules = {
@@ -116,6 +121,7 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     'src/core/media-policy.js': media,
   };
   const sandbox = {
+    Date: class extends Date { static now() { return now; } },
     location, console: { info() {}, warn() {}, error: (...args) => { throw new Error(args.join(' ')); } },
     __import: async path => { assert.ok(modules[path], path); return modules[path]; },
     chrome: {
@@ -160,6 +166,17 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
       storageListener({ [settingsMod.STORAGE_KEY]: { newValue: settings } }, 'local');
       await settle();
     },
+    reveal(el, seconds = null) {
+      const state = { expiresAt: seconds === null ? null : now + seconds * 1000 };
+      el.dataset.jevitorCover = el.overlay.dataset.jevitorCover = 'revealed';
+      el.overlay.hooks.onBypass(el, state);
+      return state;
+    },
+    hide(el) {
+      el.dataset.jevitorCover = el.overlay.dataset.jevitorCover = 'blocked';
+      el.overlay.hooks.onCover(el);
+    },
+    advance(ms) { now += ms; },
   };
 }
 const blocked = el => el.classList.contains('jevitor-filtered') && Boolean(el.overlay);
@@ -251,5 +268,35 @@ check('new settings start with an empty author allowlist', settingsMod.defaultSe
 check('migration normalizes and deduplicates author handles',
   JSON.stringify(settingsMod.migrate({ allowedAuthors: ['Trusted', '@TRUSTED', '@unknown', 'not a handle'] }).allowedAuthors) === '["@trusted"]');
 check('unknown authors cannot be allowlisted', !settingsMod.isAuthorAllowed({ allowedAuthors: ['@unknown'] }, '@unknown'));
+
+{
+  const h = await harness();
+  const feed = new Article('800'); h.add(feed); await h.flush();
+  h.reveal(feed);
+  feed.overlay = null;
+  await h.sweep();
+  check('repair restores a revealed post without covering it again', feed.dataset.jevitorCover === 'revealed' && Boolean(feed.overlay));
+  await h.navigate('/user/status/800');
+  const detail = new Article('800'); h.add(detail);
+  check('opening a deliberately revealed post preserves reveal in a fresh detail copy', detail.dataset.jevitorCover === 'revealed');
+  const alias = new Article('800', { id: 'x:web:800', url: '/i/web/status/800' });
+  h.add(alias); await h.flush();
+  check('reveal follows the status ID when the permalink identity changes', alias.dataset.jevitorCover === 'revealed');
+  h.hide(detail);
+  check('Hide again re-covers every copy and clears the saved reveal', feed.dataset.jevitorCover === 'blocked' && alias.dataset.jevitorCover === 'blocked');
+  const afterHide = new Article('800'); h.add(afterHide);
+  check('a post opened after Hide again starts covered', afterHide.dataset.jevitorCover === 'blocked');
+}
+{
+  const h = await harness();
+  const feed = new Article('900'); h.add(feed); await h.flush();
+  const state = h.reveal(feed, 3);
+  h.advance(1000);
+  await h.navigate('/user/status/900');
+  const detail = new Article('900'); h.add(detail);
+  check('timed reveal keeps its original expiry when opening the detail page', detail.overlay.initialReveal.expiresAt === state.expiresAt);
+  h.advance(2100); await h.sweep();
+  check('expired timed reveals re-cover all copies after navigation', feed.dataset.jevitorCover === 'blocked' && detail.dataset.jevitorCover === 'blocked');
+}
 
 console.log(`\n${passed} passed`);

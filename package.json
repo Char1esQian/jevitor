@@ -1,6 +1,6 @@
 {
   "name": "jevitor",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "type": "module",
   "description": "Jevitor — the janitor for your feed (browser extension, no bundler)",
   "scripts": {
