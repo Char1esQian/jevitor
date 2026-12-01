@@ -12,6 +12,9 @@ jevitor.env
 node_modules/
 test-results/
 playwright-report/
+dist/
+*.xcuserstate
+xcuserdata/
 
 # OS noise
 Thumbs.db

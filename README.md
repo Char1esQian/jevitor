@@ -35,6 +35,11 @@ and thresholds belong to the user.
 
 ## Install (unpacked, Chromium)
 
+For the personal iPhone Safari test profile, see [iPhone testing](docs/IPHONE_TESTING.md).
+Generate its credential-free Apple-packager input with `npm run build:ios`.
+Signing and installation require your Apple account and either Xcode or Apple's
+Developer Program cloud packager; the generated ZIP is not an installable IPA.
+
 1. Clone the repo:
    ```sh
    git clone https://github.com/your-org/jevitor.git
@@ -103,7 +108,8 @@ nothing locally. If you use a local tier, memory frees itself: Ollama evicts
 the model after its keep-alive (5 min by default), and the embedding model is
 released when the tab goes idle.
 
-No build step. No bundler. Plain ES modules so contributors can read everything.
+The desktop extension has no build step and uses readable ES modules. The
+iPhone packaging command bundles its content script for Safari.
 
 ## Reveal and author controls
 

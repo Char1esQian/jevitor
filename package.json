@@ -1,9 +1,13 @@
 {
   "name": "jevitor",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Jevitor — the janitor for your feed (browser extension, no bundler)",
   "scripts": {
+    "build:ios": "node scripts/build-ios.mjs",
+    "test:ios": "npm run build:ios && playwright test --project=iphone-webkit",
+    "test:ios-package": "node scripts/test-ios-package.mjs",
+    "evaluate:ads": "node scripts/ad-economics.mjs",
     "test:google": "node scripts/test-google-backend.mjs",
     "test:media": "node scripts/test-media-extract.mjs",
     "test:media-policy": "node scripts/test-media-policy.mjs",
@@ -12,7 +16,7 @@
     "test:panel": "node scripts/test-scores-panel.mjs",
     "test:xfb": "node scripts/test-x-feedback.mjs",
     "test:context": "node scripts/test-feed-context.mjs",
-    "test:ui": "playwright test",
+    "test:ui": "playwright test --project=chrome",
     "scan:secrets": "node scripts/secret-scan.mjs",
     "test:secrets": "node scripts/test-secret-scan.mjs",
     "setup:hooks": "node scripts/install-hooks.mjs",
@@ -22,6 +26,7 @@
     "test:smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "^1.65.1",
+    "esbuild": "^0.28.2"
   }
 }

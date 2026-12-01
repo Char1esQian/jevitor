@@ -1,0 +1,7 @@
+/* Touch adjustments for the generated personal Safari profile. */
+@media (pointer: coarse) {
+  .jevitor-reveal, .jevitor-rehide { min-height: 44px; -webkit-touch-callout: none; -webkit-user-select: none; }
+  .jevitor-feedback button, .jevitor-details { min-height: 32px; }
+  input, select, textarea { font-size: 16px; }
+  .presets button, footer a, #googleTest { min-height: 44px; }
+}

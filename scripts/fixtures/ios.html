@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jevitor iPhone integration fixture</title>
+  <link rel="stylesheet" href="/dist/ios-extension/src/content/filter.css">
+  <link rel="stylesheet" href="/dist/ios-extension/src/ios.css">
+  <style>
+    body { margin: 0; background: #000; color: #eee; font: 15px system-ui; }
+    article { box-sizing: border-box; width: 100%; border: 1px solid #333; }
+    .post { padding: 12px; }
+  </style>
+</head>
+<body>
+  <article data-testid="tweet" id="bait"><div class="post">
+    <a href="/testauthor/status/100"><time datetime="2026-12-01T10:00:00Z">Today</time></a>
+    <div data-testid="tweetText">LIKE IF YOU AGREE! retweet if you agree, follow if you love this, comment your answer below!</div>
+    <button data-testid="caret">More</button>
+  </div></article>
+  <article data-testid="tweet" id="normal"><div class="post">
+    <a href="/technical/status/200"><time datetime="2026-12-01T10:01:00Z">Today</time></a>
+    <div data-testid="tweetText">A detailed explanation of database indexes and query execution plans.</div>
+    <button data-testid="caret">More</button>
+  </div></article>
+  <script type="module">
+    // The browser tests supply a WebExtension API mock. This exercises the
+    // packaged scripts in WebKit; it does not pretend to install an extension.
+    await import('/dist/ios-extension/src/background/ios-background.js');
+    const script = document.createElement('script');
+    script.src = '/dist/ios-extension/src/content/content.js';
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

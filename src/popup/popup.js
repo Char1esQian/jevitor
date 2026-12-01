@@ -1,4 +1,5 @@
 import { loadSettings, saveSettings, applyPreset } from '../storage/settings.js';
+import { IS_IOS } from '../platform.js';
 
 const enabledEl = document.getElementById('enabled');
 const backendLine = document.getElementById('backendLine');
@@ -47,7 +48,9 @@ async function refreshModelStatus() {
       settings.backend === 'google-decision'
         ? status.configured
           ? `Google Decisions · ${status.model} — hosted, nothing held locally`
-          : 'Google Decisions: no API key yet — using local heuristic (Options → Backend, or GEMINI_API_KEY in .env)'
+          : IS_IOS
+            ? 'Google Decisions: enter your API key in Jevitor settings on this iPhone. Using the local heuristic meanwhile.'
+            : 'Google Decisions: no API key yet — using local heuristic (Options → Backend, or GEMINI_API_KEY in .env)'
         : settings.backend === 'cloud-byok'
           ? status.configured
             ? 'cloud backend: nothing held locally'

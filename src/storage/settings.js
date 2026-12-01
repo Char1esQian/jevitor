@@ -3,6 +3,8 @@
  * Backed by chrome.storage.local when available, in-memory fallback (tests).
  */
 
+import { IS_IOS, SUPPORTED_BACKENDS } from '../platform.js';
+
 export const STORAGE_KEY = 'jevitor.settings.v1';
 export const SETTINGS_VERSION = 3;
 
@@ -100,7 +102,7 @@ export function defaultSettings() {
     // X's own "Not interested" action for strongly blocked posts. It clicks
     // X's menu in the logged-in session; off is always one checkbox away.
     xFeedback: {
-      auto: true,
+      auto: !IS_IOS,
       minScore: 0.9,
     },
     categories: structuredCloneSafe(DEFAULT_CATEGORIES),
@@ -172,6 +174,7 @@ export async function saveSettings(s) {
 export function migrate(s) {
   const d = defaultSettings();
   const out = { ...d, ...s };
+  if (IS_IOS && !SUPPORTED_BACKENDS.includes(out.backend)) out.backend = d.backend;
   out.friction = { ...d.friction, ...(s.friction || {}) };
   out.cloud = { ...d.cloud, ...(s.cloud || {}) };
   out.ollama = { ...d.ollama, ...(s.ollama || {}) };

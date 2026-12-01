@@ -3,11 +3,19 @@ import {
   addAllowedAuthor, removeAllowedAuthor,
   STORAGE_KEY,
 } from '../storage/settings.js';
+import { IS_IOS, SUPPORTED_BACKENDS } from '../platform.js';
 
 let settings = await loadSettings();
 
 const $ = (id) => document.getElementById(id);
 const saved = $('saved');
+if (IS_IOS) {
+  for (const option of [...$('backend').options]) if (!SUPPORTED_BACKENDS.includes(option.value)) option.remove();
+  const note = document.createElement('p');
+  note.className = 'muted';
+  note.textContent = 'iPhone personal test: use x.com in Safari. Enter your API key here; desktop keys are not included. Automatic X feedback starts off for this test.';
+  document.querySelector('main').prepend(note);
+}
 
 function flash(msg) {
   saved.textContent = msg;

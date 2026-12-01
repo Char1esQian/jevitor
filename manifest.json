@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Jevitor — janitor for your feed",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "You define the slop. Jevitor cleans it up. User-defined semantic feed filter with a hosted decision-model default and fully local tiers.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -45,7 +45,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["assets/*", "src/core/*.js", "src/core/backends/*.js", "src/sites/*.js", "src/content/*.js", "src/storage/*.js"],
+      "resources": ["assets/*", "src/platform.js", "src/core/*.js", "src/core/backends/*.js", "src/sites/*.js", "src/content/*.js", "src/storage/*.js"],
       "matches": ["https://x.com/*", "https://twitter.com/*"]
     }
   ],

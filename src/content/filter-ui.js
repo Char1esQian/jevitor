@@ -134,6 +134,8 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
       raf = requestAnimationFrame(tick);
     };
     btn.addEventListener('pointerdown', down);
+    const suppressMenu = (event) => event.preventDefault();
+    btn.addEventListener('contextmenu', suppressMenu);
     const keydown = (e) => {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
@@ -158,6 +160,7 @@ export function mountOverlay(article, friction, hooks = {}, details = null) {
     }
     disposers.push(() => {
       btn.removeEventListener('pointerdown', down);
+      btn.removeEventListener('contextmenu', suppressMenu);
       btn.removeEventListener('keydown', keydown);
       btn.removeEventListener('keyup', keyup);
       btn.removeEventListener('blur', reset);
