@@ -100,9 +100,10 @@ export function defaultSettings() {
       revealSeconds: 30,
     },
     // X's own "Not interested" action for strongly blocked posts. It clicks
-    // X's menu in the logged-in session; off is always one checkbox away.
+    // X's menu in the logged-in session. Off on every platform until the
+    // user opts in; the Options checkbox is the only switch.
     xFeedback: {
-      auto: !IS_IOS,
+      auto: false,
       minScore: 0.9,
     },
     categories: structuredCloneSafe(DEFAULT_CATEGORIES),

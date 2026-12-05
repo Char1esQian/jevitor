@@ -4,6 +4,9 @@ import {
   STORAGE_KEY,
 } from '../storage/settings.js';
 import { IS_IOS, SUPPORTED_BACKENDS } from '../platform.js';
+import {
+  originsForBackend, hostAccessHint, requestHostAccess, hasHostAccess,
+} from '../core/host-access.js';
 
 let settings = await loadSettings();
 
@@ -13,7 +16,7 @@ if (IS_IOS) {
   for (const option of [...$('backend').options]) if (!SUPPORTED_BACKENDS.includes(option.value)) option.remove();
   const note = document.createElement('p');
   note.className = 'muted';
-  note.textContent = 'iPhone personal test: use x.com in Safari. Enter your API key here; desktop keys are not included. Automatic X feedback starts off for this test.';
+  note.textContent = 'iPhone personal test: use x.com in Safari. Enter your API key here; desktop keys are not included. Automatic X feedback stays off until you turn it on.';
   document.querySelector('main').prepend(note);
 }
 
@@ -55,7 +58,7 @@ function render() {
   $('delaySeconds').value = settings.friction.delaySeconds;
   $('revealSeconds').value = settings.friction.revealSeconds;
 
-  $('xfbAuto').checked = settings.xFeedback?.auto !== false;
+  $('xfbAuto').checked = settings.xFeedback?.auto === true;
   $('xfbMin').value = Number(settings.xFeedback?.minScore ?? 0.9).toFixed(2);
   renderAuthors();
 
@@ -114,6 +117,7 @@ function render() {
     `Seen ${st.postsSeen || 0} · filtered ${st.postsFiltered || 0} · ` +
     `bypassed ${st.bypasses || 0} · “not interested” sent ${st.notInterested || 0} · ` +
     `chars hidden ${st.charsHidden || 0}`;
+  void refreshHostAccess();
 }
 
 function renderAuthors() {
@@ -172,15 +176,26 @@ document.querySelectorAll('[data-preset]').forEach((b) =>
     render();
   }));
 
-$('backend').addEventListener('change', async (e) => {
+$('backend').addEventListener('change', (e) => {
   settings.backend = e.target.value;
-  await persist();
-  render();
+  const pending = requestHostAccess(originsForBackend(settings.backend, settings));
+  pending.then(async () => {
+    await persist();
+    render();
+  });
+});
+$('hostAllow').addEventListener('click', () => {
+  const origins = originsForBackend(settings.backend, settings);
+  requestHostAccess(origins).then(() => refreshHostAccess());
 });
 for (const [id, key] of [['cloudBase', 'baseUrl'], ['cloudKey', 'apiKey'], ['cloudModel', 'model']]) {
-  $(id).addEventListener('change', async (e) => {
+  $(id).addEventListener('change', (e) => {
     settings.cloud[key] = e.target.value.trim();
-    await persist();
+    const origins = key === 'baseUrl' ? originsForBackend('cloud-byok', settings) : [];
+    requestHostAccess(origins).then(async () => {
+      await persist();
+      void refreshHostAccess();
+    });
   });
 }
 for (const [id, key] of [['googleKey', 'apiKey'], ['googleModel', 'model']]) {
@@ -210,16 +225,55 @@ $('googleTest').addEventListener('click', async () => {
   else $('googleTest').textContent = `✗ ${res.error}`;
 });
 for (const [id, key] of [['ollamaHost', 'host'], ['ollamaModel', 'model']]) {
-  $(id).addEventListener('change', async (e) => {
+  $(id).addEventListener('change', (e) => {
     settings.ollama[key] = e.target.value.trim();
-    await persist();
-    void refreshOllamaStatus();
+    const origins = key === 'host' && settings.backend === 'ollama-local'
+      ? originsForBackend('ollama-local', settings)
+      : [];
+    requestHostAccess(origins).then(async () => {
+      await persist();
+      void refreshOllamaStatus();
+      void refreshHostAccess();
+    });
   });
 }
 $('ollamaKeep').addEventListener('change', async (e) => {
   settings.ollama.keepAlive = e.target.value;
   await persist();
 });
+
+async function refreshHostAccess() {
+  const note = $('hostPerm');
+  const btn = $('hostAllow');
+  if (!note || !btn) return;
+  const backend = settings.backend;
+  const origins = originsForBackend(backend, settings);
+  if (backend === 'cloud-byok' && settings.cloud?.baseUrl && origins.length === 0) {
+    note.hidden = false;
+    note.textContent = 'Base URL must be an http or https address before Chrome can allow that site.';
+    btn.hidden = true;
+    return;
+  }
+  if (backend === 'ollama-local' && settings.ollama?.host && origins.length === 0) {
+    note.hidden = false;
+    note.textContent = 'Ollama host must be an http or https address.';
+    btn.hidden = true;
+    return;
+  }
+  if (origins.length === 0 || await hasHostAccess(origins)) {
+    note.hidden = true;
+    btn.hidden = true;
+    return;
+  }
+  note.hidden = false;
+  note.textContent = hostAccessHint(backend, origins);
+  btn.hidden = false;
+  btn.textContent = backend === 'local-embedding'
+    ? 'Allow Hugging Face access'
+    : backend === 'ollama-local'
+      ? 'Allow Ollama access'
+      : 'Allow this endpoint';
+}
 
 async function refreshOllamaStatus() {
   if (settings.backend !== 'ollama-local') {

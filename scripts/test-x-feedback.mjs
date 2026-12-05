@@ -39,6 +39,10 @@ check('exactly at the minimum fires', pickAutoTarget(verdict(0.9), settings)?.pr
 check('above the minimum fires', pickAutoTarget(verdict(0.97), settings)?.categoryId === 'thirst');
 check('auto off stops it',
   pickAutoTarget(verdict(0.99), { ...settings, xFeedback: { auto: false, minScore: 0.9 } }) === null);
+check('omitted auto does not fire',
+  pickAutoTarget(verdict(0.99), { enabled: true, xFeedback: { minScore: 0.9 } }) === null);
+check('missing xFeedback does not fire',
+  pickAutoTarget(verdict(0.99), { enabled: true }) === null);
 check('filtering off stops it',
   pickAutoTarget(verdict(0.99), { ...settings, enabled: false }) === null);
 check('an allowed post never fires',

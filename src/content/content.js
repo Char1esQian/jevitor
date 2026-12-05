@@ -766,7 +766,7 @@
       isAllowed: () => Boolean(pickFeedbackEl(it))
         && isForYouTimeline()
         && C.settingsMod.isBackendActive(C.settings)
-        && C.settings.xFeedback?.auto !== false,
+        && C.settings.xFeedback?.auto === true,
     });
     if (!outcome?.ok) {
       console.info('[jevitor] not-interested skipped:', outcome?.reason || 'unknown');

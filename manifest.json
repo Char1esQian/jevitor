@@ -22,16 +22,20 @@
     "service_worker": "src/background/service-worker.js",
     "type": "module"
   },
-  "permissions": ["storage", "alarms"],
+  "permissions": ["storage", "alarms", "offscreen"],
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*",
-    "https://generativelanguage.googleapis.com/*",
-    "http://localhost:11434/*",
-    "https://huggingface.co/*",
-    "https://*.huggingface.co/*"
+    "https://generativelanguage.googleapis.com/*"
   ],
   "optional_host_permissions": [
+    "http://localhost:11434/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*/*",
+    "http://*/*",
     "https://www.youtube.com/*",
     "https://www.bilibili.com/*"
   ],
@@ -50,6 +54,6 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }
 }

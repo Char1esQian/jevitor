@@ -51,7 +51,8 @@
     </div>
     <div id="embedNote">
       <p class="muted">Self-contained: the model runs inside the extension (no Ollama, no server).
-        First use downloads ~25 MB once, then it works offline. Uses CPU/RAM, not VRAM.</p>
+        First use downloads ~25 MB once, then it works offline. Uses CPU/RAM, not VRAM.
+        Choosing this backend asks Chrome for access to huggingface.co.</p>
     </div>
     <div id="ollamaFields">
       <label>Ollama host <input id="ollamaHost" type="url" placeholder="http://localhost:11434" /></label>
@@ -64,13 +65,17 @@
           <option value="0">Immediately (maximum VRAM savings, slower first classify)</option>
         </select>
       </label>
+      <p class="muted">Choosing this backend asks Chrome for access to the host above.</p>
     </div>
     <div id="cloudFields">
       <label>Base URL <input id="cloudBase" type="url" placeholder="https://api.example.com/v1" /></label>
       <label>API key <input id="cloudKey" type="password" autocomplete="off" placeholder="sk-…" /></label>
       <label>Model <input id="cloudModel" type="text" placeholder="jev-1" /></label>
-      <p class="warn">⚠️ Cloud mode sends post text to the endpoint above. Local mode never sends text anywhere.</p>
+      <p class="warn">⚠️ Cloud mode sends post text to the endpoint above. The prompt includes the author handle. Local mode never sends text anywhere.</p>
+      <p class="muted">Saving the base URL asks Chrome for access to that site only.</p>
     </div>
+    <p class="warn" id="hostPerm" hidden></p>
+    <button type="button" id="hostAllow" hidden>Allow site access</button>
   </section>
 
   <section>
@@ -103,12 +108,12 @@
     <label>Minimum score
       <input id="xfbMin" type="number" min="0.5" max="0.99" step="0.01" value="0.9" />
     </label>
-    <p class="muted">Runs only on the For You timeline, only for <strong>block</strong> categories,
+    <p class="muted">Off until you check the box. When on, it runs only on the For You timeline, only for <strong>block</strong> categories,
       and at most 8 times per minute (one per author every 5 minutes). X treats this as a strong
       negative signal, so the same content is recommended less often.</p>
     <p class="warn">⚠️ This clicks X's own “…” menu in your logged-in session. English and Chinese
       menu labels are recognized; if X changes the menu, Jevitor stops instead of clicking the
-      wrong item. Automating clicks can hit rate limits. Turn this off if you see errors.</p>
+      wrong item. Automating clicks can hit rate limits. Leave this off if you see errors.</p>
   </section>
 
   <section>

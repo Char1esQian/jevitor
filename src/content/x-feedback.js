@@ -40,7 +40,8 @@ const WINDOW_MS = 60 * 1000;
 export function pickAutoTarget(verdict, settings) {
   if (!settings || settings.enabled === false) return null;
   const cfg = settings.xFeedback || {};
-  if (cfg.auto === false) return null;
+  // Opt-in only. A missing flag must not click X's menu.
+  if (cfg.auto !== true) return null;
   if (!verdict || verdict.filtered !== true) return null;
   if (verdict.preservedBy) return null;
 
