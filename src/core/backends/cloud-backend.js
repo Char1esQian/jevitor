@@ -3,8 +3,10 @@
  * (Jev-compatible, OpenAI, Ollama, vLLM, …)
  *
  * Privacy: enabling this backend sends post text to YOUR configured endpoint.
- * The key lives in chrome.storage.local; requests go through the service
- * worker so page JS never sees the key.
+ * The prompt includes the author handle. The key lives in
+ * chrome.storage.local; requests go through the service worker so page JS
+ * never sees the key. The extension must hold an optional host permission
+ * for that origin (requested when the base URL is saved).
  *
  * In content-script contexts without SW access (or in Node tests), pass a
  * custom `fetchImpl` + credentials directly.

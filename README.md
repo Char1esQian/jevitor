@@ -11,7 +11,7 @@ fully local tiers — embeddings, Ollama, keyword heuristic — one switch away.
 This is **not** centralized moderation or moral filtering. Categories, descriptions,
 and thresholds belong to the user.
 
-## MVP status (v0.5)
+## Status (v0.5.2)
 
 - [x] X/Twitter feed support, text + attached media
 - [x] User-defined natural-language categories + per-category thresholds
@@ -26,7 +26,7 @@ and thresholds belong to the user.
 - [x] “Hide again” control and keyboard hold-to-reveal with Space or Enter
 - [x] Always-allowed author list with per-post action and Options management
 - [x] Configurable reveal friction (hold-to-reveal, delay, double-confirm, timed reveal)
-- [x] Automatic X "Not interested" for posts ≥90% on a block category (rate-limited, off switch)
+- [x] Optional X "Not interested" for posts ≥90% on a block category (rate-limited, off until you turn it on)
 - [x] Holds posts whose media X hid behind a sensitive-content warning, and posts with more images than the model read
 - [x] Local-only settings + aggregate stats, no centralized collection
 - [ ] Full-resolution video frames (currently: poster frame only — X plays video
@@ -42,10 +42,15 @@ Developer Program cloud packager; the generated ZIP is not an installable IPA.
 
 1. Clone the repo:
    ```sh
-   git clone https://github.com/your-org/jevitor.git
+   git clone https://github.com/Char1esQian/jevitor.git
    ```
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the repo root (the folder containing `manifest.json`).
+   Install grants host access to `x.com`, `twitter.com`, and Google's Decisions API.
+   It also requests the `offscreen` permission, which local embeddings use to run ONNX.
+   Hugging Face, Ollama at `http://localhost:11434`, and a BYOK endpoint are
+   not included. Chrome asks for each one when you select that backend or
+   save its URL.
 4. Open `x.com`, scroll. The default backend is **Google Decisions**
    (`gemini-decision-1`, free AI Studio tier): one request scores every enabled
    category in ~150–250 ms and it handles English + Chinese. Get a key at
@@ -64,7 +69,8 @@ Developer Program cloud packager; the generated ZIP is not an installable IPA.
    `env.local` — the worker checks `.env`, `env.local`, then `jevitor.env`.
 5. No-cloud alternative: Options → Backend → **Local embeddings**
    (self-contained, ~25 MB one-time download, CPU/RAM only) or **Local
-   heuristic** (no weights at all). Verify the embeddings tier with:
+   heuristic** (no weights at all). Choosing embeddings asks Chrome for
+   `huggingface.co` so the weights can download once. Verify the embeddings tier with:
    ```sh
    npm run test:embedding
    ```
@@ -73,13 +79,16 @@ Developer Program cloud packager; the generated ZIP is not an installable IPA.
    ollama serve
    ollama pull qwen3:8b
    ```
-   Switch backend in Options → Ollama local GPU. Verify end-to-end with:
+   Switch backend in Options → Ollama local GPU. That asks Chrome for
+   access to the host in the field (default `http://localhost:11434`). Verify end-to-end with:
    ```sh
    npm run test:ollama
    ```
    No Ollama? The extension silently falls back down the tier chain.
 7. (Optional) Any other cloud: Options → Backend → BYOK, paste an
-   OpenAI-compatible API key + base URL + model name.
+   OpenAI-compatible API key + base URL + model name. Saving the base URL
+   asks Chrome for access to that site only. The prompt sent there includes
+   the author handle.
 
 Verify the Google tier against the real API (needs a key in `.env`, or in the
 environment):
@@ -170,8 +179,10 @@ so scrolling stays smooth and the same post is never classified twice.
 ## Telling X "not interested"
 
 Filtering removes the post from your view, but X still records that it was
-shown. A fast scroll-past is only a weak negative signal. For posts that a
-**block** category scores at or above **90%**, Jevitor also opens the post's
+shown. A fast scroll-past is only a weak negative signal. This action is
+**off by default** on every platform, including desktop. Turn it on under
+Options → **Tell X "not interested"**. When it is on, for posts that a
+**block** category scores at or above **90%**, Jevitor opens the post's
 own **…** menu and clicks X's real **"Not interested"** item. X treats that as
 a strong negative ranking signal, so similar posts are recommended less often.
 
@@ -191,11 +202,12 @@ The same action you would make by hand, with deliberate limits:
   and clicks nothing. A missing menu puts a warning on the card; a post that
   simply has no such item is skipped silently.
 
-Options → **Tell X "not interested"** has the on/off checkbox and the minimum
-score (0.50–0.99). The popup shows how many actions were sent. This is
-automation on top of your logged-in session: X can rate-limit it, and the menu
-is not a stable public API. Turn it off if you see errors. `npm run test:xfb`
-covers the threshold, label matching, and rate limiter.
+Options → **Tell X "not interested"** has the on/off checkbox (unchecked
+until you opt in) and the minimum score (0.50–0.99). The popup shows how
+many actions were sent. This is automation on top of your logged-in session:
+X can rate-limit it, and the menu is not a stable public API. Turn it off if
+you see errors. `npm run test:xfb` covers the threshold, label matching, and
+rate limiter.
 
 ## Backends
 
@@ -254,6 +266,9 @@ Cold start is acceptable; the UI shows a "preparing" state instead of flashing c
   post URL, no post id, no browsing history. Google fetches the images itself;
   the extension stores nothing. Get a key, or switch to any local tier if that
   trade is unacceptable — the categories and thresholds do not change.
+- **BYOK** sends post text to the endpoint you configure, and the prompt may
+  include the author handle. Ollama uses the same prompt shape, but only to
+  the local daemon.
 - The API key lives where you put it: `chrome.storage.local` (Options field) or
   `.env` in the extension folder. `.env` is git-ignored and never leaves your
   machine; only the key's bearer use in requests to Google.
@@ -265,7 +280,7 @@ Cold start is acceptable; the UI shows a "preparing" state instead of flashing c
 - **"Not interested" automation sends nothing to Jevitor or any third party.**
   It clicks X's own menu in your logged-in session. Only the aggregate counter
   (`notInterested`) is stored locally.
-- Telemetry: none in MVP. If added later, opt-in.
+- Telemetry: none.
 
 ## Project layout
 
@@ -278,6 +293,7 @@ src/
   core/backends/local-backend.js
   core/backends/google-backend.js  # Gemini Decisions API (hosted, default, multimodal)
   core/backends/cloud-backend.js
+  core/host-access.js           # optional host permissions per backend
   core/cache.js                 # LRU classification cache
   core/model-manager.js         # lazy load / idle release lifecycle
   storage/settings.js           # defaults, presets, CRUD, stats
@@ -302,8 +318,9 @@ MVP priorities (in order): correct dynamic-feed detection → no re-classificati
 smooth scroll → batching → caching → no flash-of-unfiltered-content →
 interchangeable backends → portable rules → minimal permissions → readability.
 
-Good first issues: better cue lexicons, YouTube adapter, Transformers.js embedding
-backend, per-site enable toggles, i18n of overlay strings.
+Good first issues: richer cue lexicons, the YouTube and Bilibili adapter stubs,
+per-site enable toggles, and translation of the overlay strings. Local
+Transformers.js embeddings are already implemented.
 
 ## Positioning
 

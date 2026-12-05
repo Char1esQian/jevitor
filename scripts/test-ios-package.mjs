@@ -32,6 +32,7 @@ while (zip.readUInt32LE(offset) === 0x04034b50) {
 }
 const manifest = JSON.parse(files.get('manifest.json'));
 assert.deepEqual(manifest.permissions, ['storage']);
+assert.equal(String(manifest.content_security_policy?.extension_pages || '').includes('wasm-unsafe-eval'), false);
 assert.equal(manifest.minimum_chrome_version, undefined);
 assert.equal(manifest.host_permissions.some(value => /localhost|huggingface|<all_urls>/.test(value)), false);
 assert.ok(files.has(manifest.background.service_worker));

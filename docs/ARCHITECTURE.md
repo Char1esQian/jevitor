@@ -90,6 +90,8 @@ A block that only hides a post leaves the impression in X's ranking data. For
 posts scoring ≥ `xFeedback.minScore` (default 0.90) on a block category,
 `filterItem()` queues a second action: click the post's own **…** menu, then X's
 **"Not interested in this post"** item. It is the same click a user would make.
+`xFeedback.auto` defaults to false on every platform. `pickAutoTarget` runs
+only when that flag is explicitly true.
 
 - `pickAutoTarget(verdict, settings)` is pure. It requires `filtered`, no
   preserve veto, a triggered block category, and `probability >= minScore`.
@@ -250,10 +252,9 @@ MVP baseline with zero weights so the extension ships small:
 - Calibrated-ish to [0,1] with a sigmoid so thresholds behave monotonically.
   It is crude by design — documented as the thing to beat.
 
-**Upgrade hook:** `EmbeddingScorer` class in the same file exposes
-`load()` / `score(text, categories)`. A future PR wires it to Transformers.js
-(`Xenova/all-MiniLM-L6-v2`, ~90 MB, downloaded on first use into OPFS/IDB,
-never bundled). The engine auto-prefers it when `model-manager` reports ready.
+**Historical stub:** `EmbeddingScorer` in the same file is not the live path.
+Local embeddings are implemented in `embedding-backend.js` and the offscreen
+document (Transformers.js / ONNX, `Xenova/all-MiniLM-L6-v2`).
 
 ### Ollama local GPU (`ollama-backend.js`, power tier)
 
@@ -379,11 +380,12 @@ Implemented with `visibilitychange` + `chrome.alarms` heartbeat in SW.
 
 ## Privacy
 
-- Hosted tiers (`google-decision`, `cloud-byok`) are opt-in by key and clearly
-  labelled "sends post text". Only sanitized text crosses the boundary: no
-  handle, no URL, no post id, no history. With media analysis on (default), up
-  to two `pbs.twimg.com` image URLs are sent too; the provider fetches them and
-  the extension keeps no copy.
+- Google Decisions is opt-in by key and labelled "sends post text". It sends
+  sanitized post text and, with media analysis on (default), up to four
+  `pbs.twimg.com` image URLs. It does not send the handle, post URL, or post
+  id. The provider fetches the images and the extension keeps no copy.
+- BYOK sends post text to the endpoint you configure. The prompt may include
+  the author handle.
 - The API key is either in `chrome.storage.local` or in a git-ignored `.env`;
   it is never injected into page JS and never logged.
 - Without a key, the pipeline stays fully local (heuristic fallback).
@@ -393,8 +395,22 @@ Implemented with `visibilitychange` + `chrome.alarms` heartbeat in SW.
 
 ## Permissions
 
-Minimal: `storage` (settings), `alarms` (idle release). Host access to
-`x.com/twitter.com`, `generativelanguage.googleapis.com` (Google tier),
-`localhost:11434` (Ollama), and Hugging Face (embedding weights);
-YouTube/Bilibili as optional hosts for future adapters. No `<all_urls>`,
-no `webRequest`, no cookies.
+Required: `storage` (settings), `alarms` (idle release), and `offscreen`
+(the embedding model runs in an offscreen document). Extension pages allow
+`'wasm-unsafe-eval'` so that document can compile its vendored ONNX WASM.
+There is no `'unsafe-eval'`.
+
+Required hosts: `x.com`, `twitter.com`, and
+`generativelanguage.googleapis.com` (Google Decisions).
+
+Optional hosts, requested from Options only when that backend is selected
+or its URL is saved:
+
+- `huggingface.co` and `*.huggingface.co` for local embeddings (one-time weight download)
+- `http://localhost:11434/*` for the default Ollama host. `http://localhost/*` and `http://127.0.0.1/*` cover another local port, because `http://*/*` does not match localhost
+- the http(s) origin of a BYOK base URL
+
+`https://*/*` and `http://*/*` are only the ceiling that lets Chrome ask for
+one specific origin. They are not granted at install. YouTube and Bilibili
+stay optional for future adapters and are not requested by the current
+backends. No `<all_urls>` grant, no `webRequest`, no cookies.

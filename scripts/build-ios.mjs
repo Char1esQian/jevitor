@@ -13,6 +13,7 @@ const files = [
   'src/background/ios-background.js', 'src/background/input-sanitizer.js',
   'src/core/types.js', 'src/core/cache.js', 'src/core/decision-engine.js',
   'src/core/model-manager.js', 'src/core/media-policy.js', 'src/core/scoring.js',
+  'src/core/host-access.js',
   'src/core/backends/google-backend.js', 'src/core/backends/local-backend.js',
   'src/sites/x-adapter.js', 'src/storage/settings.js',
   'src/content/content.js', 'src/content/filter-ui.js', 'src/content/filter.css',
@@ -47,6 +48,10 @@ entries.set('src/content/content.js', Buffer.from(bundled.outputFiles[0].text));
 delete manifest.minimum_chrome_version;
 delete manifest.options_page;
 delete manifest.optional_host_permissions;
+if (manifest.content_security_policy?.extension_pages) {
+  manifest.content_security_policy.extension_pages =
+    manifest.content_security_policy.extension_pages.replace(" 'wasm-unsafe-eval'", '');
+}
 delete manifest.web_accessible_resources;
 manifest.name = 'Jevitor — iPhone personal test';
 manifest.description = 'Personal Safari test: filter x.com using your own Google API key or the local heuristic.';

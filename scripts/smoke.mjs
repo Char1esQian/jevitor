@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { DecisionEngine } from '../src/core/decision-engine.js';
 import { LocalHeuristicBackend } from '../src/core/backends/local-backend.js';
 import { CloudBackend, buildPrompt } from '../src/core/backends/cloud-backend.js';
@@ -217,12 +218,14 @@ const tech = { id: 't2', site: 'x', text: 'A detailed technical tutorial explain
   const imported = await import('../src/storage/settings.js');
   const { migrate, defaultSettings, loadSettings, bumpStat } = imported;
   const d = defaultSettings();
-  check('X feedback is on by default', d.xFeedback.auto === true);
+  check('X feedback is off by default', d.xFeedback.auto === false);
   check('X feedback minimum is 90%', d.xFeedback.minScore === 0.9);
   check('notInterested counter starts at zero', d.stats.notInterested === 0);
-  check('older settings gain X feedback defaults', migrate({ version: 3 }).xFeedback.auto === true);
+  check('older settings gain X feedback off by default', migrate({ version: 3 }).xFeedback.auto === false);
   check('a user choice to turn X feedback off survives',
     migrate({ version: 3, xFeedback: { auto: false, minScore: 0.9 } }).xFeedback.auto === false);
+  check('an explicit choice to turn X feedback on survives',
+    migrate({ version: 3, xFeedback: { auto: true, minScore: 0.9 } }).xFeedback.auto === true);
   check('a garbage minimum falls back to 0.9',
     migrate({ version: 3, xFeedback: { auto: true, minScore: 'x' } }).xFeedback.minScore === 0.9);
   const before = (await loadSettings()).stats.notInterested || 0;
@@ -242,6 +245,49 @@ const tech = { id: 't2', site: 'x', text: 'A detailed technical tutorial explain
     parseEnvKey('# GEMINI_API_KEY=nope\n', 'GEMINI_API_KEY') === '');
   check('env parser returns empty for a missing key',
     parseEnvKey('OTHER=x', 'GEMINI_API_KEY') === '');
+}
+
+// 13. Optional hosts are requested per backend, not granted at install.
+{
+  const { originPattern, originsForBackend, EMBEDDING_ORIGINS } = await import('../src/core/host-access.js');
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const csp = manifest.content_security_policy.extension_pages;
+  const required = manifest.host_permissions;
+  const optional = manifest.optional_host_permissions;
+  check('offscreen permission is declared', manifest.permissions.includes('offscreen'));
+  check('CSP allows WASM compile without unsafe-eval',
+    csp.includes("'wasm-unsafe-eval'") && !csp.includes("'unsafe-eval'"));
+  check('x.com, twitter, and Google stay required',
+    ['https://x.com/*', 'https://twitter.com/*', 'https://generativelanguage.googleapis.com/*']
+      .every((host) => required.includes(host)));
+  check('Hugging Face and Ollama are not required hosts',
+    !required.some((host) => /huggingface|localhost/.test(host)));
+  check('Hugging Face and Ollama are optional hosts',
+    optional.includes('https://huggingface.co/*')
+    && optional.includes('https://*.huggingface.co/*')
+    && optional.includes('http://localhost:11434/*')
+    && optional.includes('http://localhost/*')
+    && optional.includes('http://127.0.0.1/*'));
+  check('BYOK can request one http(s) origin',
+    optional.includes('https://*/*') && optional.includes('http://*/*'));
+  check('byok pattern is that origin only',
+    originPattern('https://api.example.com/v1/') === 'https://api.example.com/*');
+  check('byok keeps a non-default port',
+    originPattern('http://127.0.0.1:8000/v1') === 'http://127.0.0.1:8000/*');
+  check('byok rejects credentials and non-http schemes',
+    originPattern('https://user:pass@api.example.com/v1') === ''
+    && originPattern('javascript:alert(1)') === ''
+    && originPattern('file:///tmp/model') === '');
+  check('embeddings request only Hugging Face',
+    JSON.stringify(originsForBackend('local-embedding')) === JSON.stringify([...EMBEDDING_ORIGINS]));
+  check('ollama requests the configured host',
+    originsForBackend('ollama-local', { ollama: { host: 'http://localhost:11434/' } })[0]
+      === 'http://localhost:11434/*');
+  check('google and the heuristic request no optional host',
+    originsForBackend('google-decision').length === 0
+    && originsForBackend('local-heuristic').length === 0);
+  check('an empty BYOK url requests nothing',
+    originsForBackend('cloud-byok', { cloud: { baseUrl: '  ' } }).length === 0);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
