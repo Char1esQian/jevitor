@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Classic X DOM fixture</title>
+</head>
+<body>
+  <main>
+    <article data-testid="tweet" id="classic-post">
+      <div data-testid="User-Name">
+        <a href="/classic_author" role="link"><span>Classic Author</span></a>
+      </div>
+      <a href="/classic_author/status/111"><time datetime="2026-01-02T00:00:00.000Z">Jan 2</time></a>
+      <div data-testid="tweetText" lang="en">Classic timeline post about compilers.</div>
+      <div data-testid="tweetPhoto">
+        <a href="/classic_author/status/111/photo/1">
+          <img alt="" src="https://pbs.twimg.com/media/CLASSIC1?format=jpg&amp;name=small">
+        </a>
+      </div>
+      <article data-testid="tweet" id="classic-quote">
+        <div data-testid="tweetText" lang="en">Quoted classic text that must stay nested.</div>
+        <button data-testid="caret" aria-label="More">More</button>
+      </article>
+      <div role="group">
+        <button data-testid="caret" aria-label="More" aria-haspopup="menu">More</button>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

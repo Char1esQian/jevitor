@@ -15,6 +15,7 @@
     "test:embedding": "node scripts/test-embedding.mjs",
     "test:panel": "node scripts/test-scores-panel.mjs",
     "test:xfb": "node scripts/test-x-feedback.mjs",
+    "test:xdom": "node scripts/test-x-dom.mjs",
     "test:context": "node scripts/test-feed-context.mjs",
     "test:ui": "playwright test --project=chrome",
     "scan:secrets": "node scripts/secret-scan.mjs",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0"
   }
 }

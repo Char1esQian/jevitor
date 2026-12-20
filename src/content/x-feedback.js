@@ -17,6 +17,8 @@
  * DOM access, so `scripts/test-x-feedback.mjs` runs them in Node.
  */
 
+import { findPostMoreButton } from '../sites/x-dom.js';
+
 const MENU_TIMEOUT_MS = 1400;
 const MENU_POLL_MS = 60;
 const CLICK_SETTLE_MS = 120;
@@ -211,6 +213,8 @@ export async function sendNotInterested(article, opts = {}) {
 /* ------------------------------------------------------------------ */
 
 function findCaret(article) {
+  const more = findPostMoreButton(article);
+  if (more) return more;
   const all = typeof article.querySelectorAll === 'function'
     ? [...article.querySelectorAll('button[data-testid="caret"], [data-testid="caret"]')]
     : [];
@@ -237,7 +241,7 @@ function findCaret(article) {
  */
 function findMenuWithItem(doc) {
   let fallback = null;
-  for (const menu of doc.querySelectorAll('div[role="menu"]')) {
+  for (const menu of doc.querySelectorAll('[role="menu"]')) {
     if (!isVisible(menu)) continue;
     const item = findMenuItem(menu);
     if (item) return { menu, item };
@@ -248,6 +252,10 @@ function findMenuWithItem(doc) {
 
 function findMenuItem(menu) {
   let items = [...menu.querySelectorAll('[role="menuitem"]')];
+  if (items.length === 0) {
+    // Rebuilt-client menus keep the item role on XDS nodes; Dropdown is classic.
+    items = [...menu.querySelectorAll('[data-slot="xds-menu-item"], [role="menu"] [role="menuitem"]')];
+  }
   if (items.length === 0) {
     // Defensive fallback for menu variants that drop the ARIA role.
     items = [...menu.querySelectorAll('[data-testid="Dropdown"] > div')];
@@ -293,7 +301,7 @@ function isVisible(el) {
 
 function hasOpenMenu(doc) {
   try {
-    for (const menu of doc.querySelectorAll('div[role="menu"]')) {
+    for (const menu of doc.querySelectorAll('[role="menu"]')) {
       if (isVisible(menu)) return true;
     }
   } catch { /* no document access */ }

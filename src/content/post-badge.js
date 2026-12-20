@@ -13,6 +13,7 @@
  */
 
 import { scoreRows, renderScoresPanel, mediaNoteFor, mediaSummary, backendLabel } from './scores-panel.js';
+import { findGrokButton, findPostMoreButton, ownsNode } from '../sites/x-dom.js';
 
 const BADGE_FLAG = 'jevitorBadge';
 const HIDE_DELAY_MS = 300;
@@ -45,17 +46,17 @@ export function closePanel() {
  * @returns {{ parent: Element, before: Element | null } | null}
  */
 export function findAnchor(article) {
-  const caret = article.querySelector('[data-testid="caret"]');
+  const caret = findPostMoreButton(article) || article.querySelector('[data-testid="caret"]');
   if (caret) {
     const clickable = caret.closest('div[role="button"], button, a') || caret;
     if (clickable.parentElement) return { parent: clickable.parentElement, before: clickable };
   }
-  const grok = [...article.querySelectorAll('button, a, div[role="button"]')]
-    .find((el) => /grok/i.test(el.getAttribute('aria-label') || el.getAttribute('title') || ''));
+  const grok = findGrokButton(article);
   if (grok && grok.parentElement) {
     return { parent: grok.parentElement, before: grok.nextSibling instanceof Element ? grok.nextSibling : null };
   }
-  const group = article.querySelector('div[role="group"]');
+  const group = [...article.querySelectorAll('div[role="group"]')]
+    .find((el) => ownsNode(article, el));
   if (group) return { parent: group, before: null };
   return null;
 }

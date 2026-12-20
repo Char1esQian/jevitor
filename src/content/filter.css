@@ -24,11 +24,19 @@ article.jevitor-pending::after {
 article.jevitor-media-pending [data-testid="tweetPhoto"],
 article.jevitor-media-pending [data-testid="videoPlayer"],
 article.jevitor-media-pending [data-testid="videoComponent"],
-article.jevitor-media-pending video {
+article.jevitor-media-pending video,
+article.jevitor-media-pending a[href*="/photo/"],
+article.jevitor-media-pending [data-engagement-action="media"],
+article.jevitor-media-pending img[src*="pbs.twimg.com/media"],
+article.jevitor-media-pending img[src*="pbs.twimg.com/amplify_video"],
+article.jevitor-media-pending img[src*="pbs.twimg.com/tweet_video"],
+article.jevitor-media-pending img[src*="pbs.twimg.com/ext_tw_video"],
+article.jevitor-media-pending img[srcset*="pbs.twimg.com/media"] {
   filter: blur(24px) saturate(0.4);
   transition: filter 140ms ease-out;
 }
-article.jevitor-media-pending [data-testid="tweetPhoto"] a {
+article.jevitor-media-pending [data-testid="tweetPhoto"] a,
+article.jevitor-media-pending a[href*="/photo/"] {
   pointer-events: none;
 }
 

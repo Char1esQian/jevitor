@@ -79,6 +79,7 @@ async function harness(pathname = '/home', { delayed = false } = {}) {
     shouldFilter(el) { return shouldFilterXPost(location.pathname, el.input.url); }
     extractContent(el) { return el.input; }
     observeItems(callback) { emit = callback; }
+    queryPosts() { return articles.filter(el => el.isConnected); }
   }
   class Backend {
     async ensureLoaded() {}

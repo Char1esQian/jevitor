@@ -149,7 +149,7 @@ to audit manually. Existing custom hook configurations are preserved.
 
 Offline checks: `npm run test:smoke`, `npm run test:context`,
 `npm run test:media`, `npm run test:media-policy`, `npm run test:panel`,
-`npm run test:xfb`, and `npm run test:secrets`.
+`npm run test:xfb`, `npm run test:xdom`, and `npm run test:secrets`.
 `npm run test:ui` runs browser checks using an installed Google Chrome.
 Browser fixtures reproduce hover rerenders that replace X's article classes,
 verify that blocked content remains hidden, and exercise reveal and author controls.
@@ -297,6 +297,7 @@ src/
   core/cache.js                 # LRU classification cache
   core/model-manager.js         # lazy load / idle release lifecycle
   storage/settings.js           # defaults, presets, CRUD, stats
+  sites/x-dom.js                # classic + rebuilt X DOM lookups
   sites/x-adapter.js            # full X implementation (+ media URLs)
   sites/youtube-adapter.js      # stub (title/channel/thumbnail/transcript)
   sites/bilibili-adapter.js     # stub
