@@ -4,9 +4,17 @@
  */
 
 import { hashText, normalizeText, ItemState } from '../core/types.js';
+import {
+  extractPostText,
+  fallbackAuthorHandle,
+  hasPhotoMedia,
+  hasVideoMedia,
+  isXPost,
+  mediaHolders,
+  postStatusHref,
+  queryXPosts,
+} from './x-dom.js';
 
-const TWEET_SELECTOR = 'article[data-testid="tweet"]';
-const TEXT_SELECTOR = 'div[data-testid="tweetText"]';
 const HANDLE_RE = /\/([^/]+)\/status\/(\d+)/;
 
 const MEDIA_HOST = 'pbs.twimg.com';
@@ -125,14 +133,17 @@ export class XAdapter {
   }
 
   detectFeed() {
-    return /(^|\.)(x|twitter)\.com$/.test(location.hostname) && !!document.querySelector(TWEET_SELECTOR);
+    return /(^|\.)(x|twitter)\.com$/.test(location.hostname) && queryXPosts(document).length > 0;
+  }
+
+  /** Timeline posts for classic and rebuilt X layouts. */
+  queryPosts(root = document) {
+    return queryXPosts(root);
   }
 
   shouldFilter(article, pathname = location.pathname) {
     // Prefer the post's timestamp permalink over links to a quoted status.
-    const link = article.querySelector('time')?.closest('a[href*="/status/"]')
-      || article.querySelector('a[href*="/status/"]');
-    return shouldFilterXPost(pathname, link?.getAttribute('href'));
+    return shouldFilterXPost(pathname, postStatusHref(article));
   }
 
   /**
@@ -160,15 +171,15 @@ export class XAdapter {
     };
 
     const scan = (root) => {
-      if (root instanceof Element && root.matches && root.matches(TWEET_SELECTOR)) emit(root);
+      if (root instanceof Element && isXPost(root)) emit(root);
       if (root instanceof Element && root.querySelectorAll) {
-        // :scope guard keeps this to the added subtree, not the document.
-        for (const a of root.querySelectorAll(TWEET_SELECTOR)) emit(a);
+        // Keep this to the added subtree, not the document.
+        for (const a of queryXPosts(root)) emit(a);
       }
     };
 
     // Existing timeline items on load / SPA navigation.
-    for (const a of document.querySelectorAll(TWEET_SELECTOR)) emit(a);
+    for (const a of queryXPosts(document)) emit(a);
 
     this._observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
@@ -190,11 +201,8 @@ export class XAdapter {
    * @returns {import('../core/types.js').ContentInput}
    */
   extractContent(article) {
-    const textEl = article.querySelector(TEXT_SELECTOR);
-    const text = textEl ? textEl.innerText.trim() : '';
-    const statusLink = article.querySelector('time')?.closest('a[href*="/status/"]')
-      || article.querySelector('a[href*="/status/"]');
-    const href = statusLink ? statusLink.getAttribute('href') : '';
+    const text = extractPostText(article);
+    const href = postStatusHref(article);
     const m = href ? href.match(HANDLE_RE) : null;
     const url = href ? new URL(href, location.origin).href : undefined;
     const author = m ? `@${m[1]}` : this._fallbackAuthor(article);
@@ -207,10 +215,8 @@ export class XAdapter {
     // painted yet still counts as media, so the caller can wait for its URL
     // instead of waving a caption-less post through.
     const mediaUrls = this._mediaUrls(article);
-    const hasVideo = !!article.querySelector('div[data-testid="videoPlayer"], div[data-testid="videoComponent"], video');
-    const hasPhotoContainer = !!article.querySelector(
-      'div[data-testid="tweetPhoto"], div[data-testid="videoPlayer"], a[href*="/photo/"]'
-    );
+    const hasVideo = hasVideoMedia(article);
+    const hasPhotoContainer = hasPhotoMedia(article);
     const hasMedia = hasVideo || hasPhotoContainer || mediaUrls.length > 0;
     const mediaKind = hasVideo ? 'video' : hasMedia ? 'image' : 'none';
     // X can blur media behind its own "may contain sensitive content" gate.
@@ -230,9 +236,7 @@ export class XAdapter {
    * @returns {boolean}
    */
   _isMediaGated(article) {
-    const holders = article.querySelectorAll(
-      '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid="videoComponent"], video'
-    );
+    const holders = mediaHolders(article);
     let seen = 0;
     for (const holder of holders) {
       if (++seen > 4) break;
@@ -300,7 +304,7 @@ export class XAdapter {
     // than an <img>. Inline style is cheap; computed style catches class-based
     // backgrounds on the photo container and its immediate children.
     const bgEls = article.querySelectorAll(
-      '[style*="pbs.twimg.com"], [style*="background-image"], [data-testid="tweetPhoto"], [data-testid="tweetPhoto"] *'
+      '[style*="pbs.twimg.com"], [style*="background-image"], [data-testid="tweetPhoto"], [data-testid="tweetPhoto"] *, a[href*="/photo/"], a[href*="/photo/"] *, [data-engagement-action="media"], [data-engagement-action="media"] *'
     );
     for (const el of bgEls) {
       for (const u of cssUrls(el.getAttribute('style'))) push(u);
@@ -343,9 +347,8 @@ export class XAdapter {
   }
 
   _fallbackAuthor(article) {
-    const userLink = article.querySelector('a[href^="/"][role="link"] span');
-    const t = userLink ? userLink.textContent.trim() : '';
-    return t ? `@${t.replace(/^@/, '')}` : '@unknown';
+    const handle = fallbackAuthorHandle(article);
+    return handle ? `@${handle.replace(/^@/, '')}` : '@unknown';
   }
 }
 

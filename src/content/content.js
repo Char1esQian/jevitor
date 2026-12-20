@@ -107,7 +107,7 @@
       C.badge.closePanel();
       // Reconcile existing DOM nodes too: X can reuse a feed article inside
       // a conversation, or retain it when the user navigates back home.
-      for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
+      for (const a of C.adapter.queryPosts()) {
         if (!adapter.shouldFilter(a)) {
           exemptForContext(a);
           continue;
@@ -286,7 +286,8 @@
   function sweepBadges() {
     if (!C) return;
     let scanned = 0;
-    for (const a of document.querySelectorAll('article[data-testid="tweet"]:not([data-jevitor-badge])')) {
+    for (const a of C.adapter.queryPosts()) {
+      if (a.dataset.jevitorBadge) continue;
       if (scanned > 40) break;
       try {
         if (!C.adapter.shouldFilter(a)) {

@@ -41,8 +41,10 @@ unseen → queued → classifying → allowed | filtered
 ```
 
 1. `XAdapter.observeItems(cb)` uses one `MutationObserver` on the timeline
-   container; only `addedNodes` are scanned for `article[data-testid="tweet"]`.
-   Never full-DOM traverses on scroll.
+   container; only `addedNodes` are scanned for posts. Classic tweets match
+   `article[data-testid="tweet"]`; the rebuilt X client falls back to
+   top-level timeline `<article>` nodes. Shared lookups live in
+   `src/sites/x-dom.js`. Never full-DOM traverses on scroll.
 2. Each item gets `data-jevitor-state`; dedupe key = post ID (from status URL)
    falling back to `hash(author + text)`.
 3. Batcher: collect up to N=8 queued items or a 250 ms window. Before
@@ -119,7 +121,8 @@ only when that flag is explicitly true.
 ## Per-post badge (`content/post-badge.js` + `content/scores-panel.js`)
 
 Each observed post gets a 🧹 button anchored next to the "…" More menu
-(`data-testid="caret"`; Grok aria-label, then the action-bar group, as
+(`data-testid="caret"`, then the rebuilt client's `More` / `更多` button;
+Grok / `Explain this post`, then the action-bar group, as
 fallbacks). Hover/tap shows a popover with every enabled category's score
 bar + threshold tick, joined against CURRENT settings.
 
